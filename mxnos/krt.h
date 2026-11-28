@@ -1,0 +1,61 @@
+/* krt.h — the freestanding "libc" for the MxnOS kernel.
+ *
+ * The KIRO compiler makes C that expects a normal computer with an
+ * operating system underneath it: printf, malloc, strdup and friends.
+ * A kernel has no OS underneath it, so those functions do not exist
+ * yet — this file declares them, and krt.c provides them, written
+ * from scratch for bare metal. Nothing here calls into any library.
+ *
+ * The shim headers stdio.h, stdlib.h, string.h and math.h in this
+ * directory only include this file, so the generated kernel.c
+ * compiles unchanged: it still says #include <stdio.h>, but it gets
+ * OUR stdio.h, not the computer's. The generated C itself is never
+ * edited by the build.
+ */
+#ifndef KRT_H
+#define KRT_H
+
+#include <stdarg.h>   /* the compiler's own header — works freestanding */
+
+typedef unsigned int size_t;
+#define NULL ((void *)0)
+
+/* ---- memory: a bump allocator (see krt.c) ---- */
+void *malloc(size_t n);
+void *calloc(size_t n, size_t sz);
+void *realloc(void *p, size_t n);
+void free(void *p);
+
+/* ---- strings ---- */
+size_t strlen(const char *s);
+char *strcpy(char *d, const char *s);
+char *strcat(char *d, const char *s);
+int strcmp(const char *a, const char *b);
+void *memcpy(void *d, const void *s, size_t n);
+void *memset(void *d, int c, size_t n);
+char *strdup(const char *s);
+
+/* ---- numbers ---- */
+double strtod(const char *s, char **end);
+double trunc(double x);
+double fabs(double x);
+
+/* ---- output ---- */
+int printf(const char *fmt, ...);
+int fprintf(void *stream, const char *fmt, ...);
+int vfprintf(void *stream, const char *fmt, va_list ap);
+int snprintf(char *buf, size_t n, const char *fmt, ...);
+int fflush(void *stream);
+char *fgets(char *buf, int n, void *stream);
+void exit(int code);
+
+extern void *stdin;
+extern void *stdout;
+extern void *stderr;
+
+/* ---- hardware (implemented in krt.c) ---- */
+void vga_putc(char c);     /* one character to the screen (and serial) */
+void vga_puts(const char *s);
+void serial_putc(char c);  /* one character to serial port COM1 */
+
+#endif

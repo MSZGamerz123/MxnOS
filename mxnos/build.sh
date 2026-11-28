@@ -1,0 +1,82 @@
+#!/bin/bash
+# build.sh — build the MxnOS M2 kernel and boot it in QEMU.
+#
+# What it does, step by step:
+#   1. Compiles kernel.kiro with OUR OWN KIRO compiler -> kernel.c
+#      (and a normal Linux binary, kernel.host, just to check the
+#      KIRO program itself is correct before it becomes a kernel).
+#   1b. Runs kernel.host with three typed lines on stdin ("manjot",
+#       "hello", then an empty line to stop) — the same lines the
+#       QEMU keyboard test types, so the host and the kernel agree.
+#   2. Compiles kernel.c freestanding (-ffreestanding -nostdlib):
+#      no operating system underneath, so the compiler's libc calls
+#      are answered by krt.c in this directory (see README.md).
+#   3. Assembles boot.s, links everything into mxnos.kernel.
+#   4. Builds a bootable ISO with GRUB.
+#   5. Boots the ISO in QEMU, saves the serial log, and takes a
+#      screenshot of the virtual screen as proof.
+#
+# The full keyboard proof (real keystrokes injected into QEMU) is
+# test_m2.py — run it after this script.
+#
+# Usage: ./build.sh
+# Needs: python3, gcc (with -m32), grub-mkrescue, xorriso, qemu-system-i386.
+
+set -e
+cd "$(dirname "$0")"
+
+echo "== 1. KIRO -> C (our own compiler) =="
+python3 ../compiler.py kernel.kiro -o kernel.host
+
+echo "== 1b. Host check: the KIRO program on its own =="
+printf 'manjot\nhello\n\n' | ./kernel.host
+
+echo "== 2. Freestanding compile (no OS underneath) =="
+gcc -m32 -ffreestanding -nostdlib -fno-builtin -fno-stack-protector \
+    -O2 -Wall -I. -c kernel.c -o kernel.o
+gcc -m32 -ffreestanding -nostdlib -fno-builtin -fno-stack-protector \
+    -O2 -Wall -I. -c krt.c -o krt.o
+as --32 boot.s -o boot.o
+
+echo "== 3. Link the kernel =="
+ld -m elf_i386 -T linker.ld -o mxnos.kernel boot.o kernel.o krt.o
+
+echo "== 4. Bootable ISO with GRUB =="
+rm -rf iso
+mkdir -p iso/boot/grub
+cp mxnos.kernel iso/boot/mxnos.kernel
+cp grub.cfg iso/boot/grub/grub.cfg
+grub-mkrescue -o mxnos.iso iso 2>/dev/null
+
+echo "== 5. Boot in QEMU (10 seconds) =="
+rm -f serial.log shot.ppm shot.png
+( sleep 5; printf 'screendump shot.ppm\nquit\n' ) | \
+    timeout 20 qemu-system-i386 \
+        -cdrom mxnos.iso \
+        -serial file:serial.log \
+        -display none \
+        -monitor stdio >/dev/null 2>&1 || true
+
+echo "== 6. Proof =="
+echo "--- serial log ---"
+cat serial.log
+echo "------------------"
+if grep -q "Hello, MxnOS" serial.log; then
+    echo "OK: serial log shows 'Hello, MxnOS'"
+else
+    echo "FAIL: serial log does not show 'Hello, MxnOS'"
+    exit 1
+fi
+if [ -s shot.ppm ]; then
+    echo "OK: screenshot saved: shot.ppm ($(stat -c%s shot.ppm) bytes)"
+else
+    echo "FAIL: no screenshot was captured"
+    exit 1
+fi
+if command -v convert >/dev/null 2>&1; then
+    convert shot.ppm shot.png && echo "OK: screenshot also as shot.png"
+elif python3 -c "import PIL" 2>/dev/null; then
+    python3 -c "from PIL import Image; Image.open('shot.ppm').save('shot.png')" \
+        && echo "OK: screenshot also as shot.png"
+fi
+echo "M2 BUILD OK — MxnOS booted and said hello. Run ./test_m2.py for the keyboard proof."

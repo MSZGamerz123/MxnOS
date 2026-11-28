@@ -1,0 +1,21 @@
+// MxnOS kernel — milestone M2: keyboard input.
+//
+// print writes to the screen through the freestanding shim in krt.c:
+// the KIRO compiler turns print into printf, and our printf writes
+// each character to the VGA text buffer (0xB8000) — and to the serial
+// port too, so the boot can be checked from a log as well.
+//
+// NEW in M2: input() really reads the keyboard. krt.c now has a PS/2
+// keyboard driver: it polls port 0x60 for a key press, turns the
+// scancode into a letter, and echoes it on the screen as you type.
+// The loop below reads a line, prints it back, and keeps going until
+// you press Enter on an empty line. See README.md for the full story.
+print "Hello, MxnOS"
+print "MxnOS v0.1 - kernel M2"
+print "Type something and press Enter. An empty line stops."
+let line = input("MxnOS> ")
+while line != "" {
+    print "You typed: " + line
+    let line = input("MxnOS> ")
+}
+print "MxnOS says goodbye."
