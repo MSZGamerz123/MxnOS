@@ -1,0 +1,41 @@
+# MxnOS GRUB theme — navy + gold, golden-brain logo.
+# Lives at /usr/share/grub/themes/mxnos/theme.txt
+title-text: "MxnOS v0.1"
+title-color: "#E8B64C"
+title-font: "DejaVu Sans Bold 24"
+desktop-image: "background.png"
+desktop-color: "#0D1526"
+terminal-font: "DejaVu Sans Mono 14"
+
++ boot_menu {
+    left = 25%
+    top = 38%
+    width = 50%
+    height = 35%
+    item_font = "DejaVu Sans 16"
+    item_color = "#D8DEE9"
+    item_height = 34
+    item_padding = 8
+    item_spacing = 6
+    selected_item_color = "#0D1526"
+    icon_width = 24
+    icon_height = 24
+}
+
++ label {
+    top = 12%
+    left = 25%
+    width = 50%
+    align = "center"
+    text = "MxnOS v0.1"
+    color = "#E8B64C"
+    font = "DejaVu Sans Bold 28"
+}
+
++ image {
+    top = 20%
+    left = 47%
+    width = 6%
+    height = 11%
+    file = "logo.png"
+}

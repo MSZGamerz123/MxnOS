@@ -1,0 +1,5 @@
+# Build outputs — never commit these.
+work/
+*.iso
+sha256sum.txt
+sha256sum.txt.gpg

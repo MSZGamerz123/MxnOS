@@ -1,0 +1,30 @@
+# MxnOS v1 package list
+# Lines starting with ADD are installed inside the chroot by customize-inner.sh.
+# Lines starting with REMOVE are handled by name pattern in the script (Mint artwork).
+# Keep this list small and honest — every package here must be justifiable.
+
+# --- ADD: tools a student developer actually uses ---
+ADD git
+ADD build-essential
+ADD python3
+ADD python3-venv
+ADD python3-pip
+ADD curl
+ADD htop
+ADD vim
+ADD qemu-system-x86
+
+# --- ADD (later, only if they install cleanly — try in v1.1, not v1.0) ---
+# VS Code needs Microsoft's apt repo added first; do NOT add the repo silently.
+# Keep it as a documented manual step, not an automatic install.
+# ADD code
+
+# --- REMOVE: Mint branding (handled by pattern in customize-inner.sh) ---
+REMOVE mint-artwork-*
+REMOVE mint-backgrounds-*
+REMOVE grub2-theme-mint
+REMOVE mint-mdm-themes
+
+# --- KEEP (do not remove): LibreOffice, Firefox, Timeshift, Update Manager,
+# Software Manager, Cinnamon itself. Removing them saves little and hurts
+# a real user. Revisit only with a measured reason.

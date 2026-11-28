@@ -1,0 +1,12 @@
+NAME="MxnOS"
+VERSION="0.1 (Zena)"
+ID=mxnos
+ID_LIKE="ubuntu debian"
+PRETTY_NAME="MxnOS v0.1"
+VERSION_ID="0.1"
+HOME_URL="https://github.com/MSZGamerz123"
+SUPPORT_URL="https://github.com/MSZGamerz123"
+BUG_REPORT_URL="https://github.com/MSZGamerz123"
+PRIVACY_POLICY_URL="https://github.com/MSZGamerz123"
+VERSION_CODENAME=zena
+UBUNTU_CODENAME=noble
