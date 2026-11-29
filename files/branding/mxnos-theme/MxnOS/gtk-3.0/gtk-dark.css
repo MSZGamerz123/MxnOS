@@ -1,0 +1,521 @@
+/* MxnOS GTK3 theme — v0.4. Built from scratch for MxnOS: navy #0D1526
+   + gold #E8B64C, hexagon badge identity. No third-party theme code.
+   Dark theme: light text on navy everywhere; gold is the accent. */
+
+@define-color bg #0D1526;
+@define-color bg_dark #080E1C;
+@define-color bg_light #16233D;
+@define-color bg_lighter #1E2E4D;
+@define-color headerbar #0A1120;
+@define-color fg #E8EAF0;
+@define-color fg_dim #9AA7C0;
+@define-color fg_faint #6B7A96;
+@define-color gold #E8B64C;
+@define-color gold_dark #C99327;
+@define-color gold_pale #F5D489;
+@define-color border #2A3550;
+@define-color border_light #3A4A6E;
+@define-color sel_bg #E8B64C;
+@define-color sel_fg #0D1526;
+@define-color error #E06C5B;
+@define-color warn #E8B64C;
+@define-color ok #6FBF73;
+
+/* ---------- base ---------- */
+* {
+    -GtkWidget-focus-line-width: 0;
+    outline: none;
+}
+
+window, .background, viewport, box, grid, paned {
+    background-color: @bg;
+    color: @fg;
+}
+
+label { color: @fg; }
+label:disabled { color: @fg_faint; }
+.dim-label, label.dim-label { color: @fg_dim; }
+
+*:selected {
+    background-color: @sel_bg;
+    color: @sel_fg;
+}
+
+separator {
+    background-color: @border;
+    min-width: 1px;
+    min-height: 1px;
+}
+
+/* ---------- headerbar / titlebar ---------- */
+headerbar, .titlebar {
+    background-color: @headerbar;
+    color: @fg;
+    border-bottom: 1px solid @border;
+    padding: 6px 8px;
+    min-height: 40px;
+}
+
+headerbar .title, .titlebar .title {
+    color: @fg;
+    font-weight: bold;
+}
+
+headerbar .subtitle, .titlebar .subtitle {
+    color: @fg_dim;
+    font-size: smaller;
+}
+
+headerbar button, .titlebar button {
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: @fg;
+    padding: 4px 8px;
+}
+
+headerbar button:hover, .titlebar button:hover {
+    background-color: @bg_lighter;
+    border-color: @border_light;
+}
+
+headerbar button:active, .titlebar button:active {
+    background-color: @bg_light;
+}
+
+/* ---------- buttons ---------- */
+button {
+    background-color: @bg_light;
+    color: @fg;
+    border: 1px solid @border;
+    border-radius: 6px;
+    padding: 5px 12px;
+    min-height: 28px;
+}
+
+button:hover {
+    background-color: @bg_lighter;
+    border-color: @border_light;
+}
+
+button:active, button:checked {
+    background-color: @gold;
+    border-color: @gold_dark;
+    color: @sel_fg;
+}
+
+button:disabled {
+    background-color: @bg_dark;
+    color: @fg_faint;
+    border-color: @border;
+}
+
+button.suggested-action {
+    background-color: @gold;
+    border-color: @gold_dark;
+    color: @sel_fg;
+    font-weight: bold;
+}
+
+button.suggested-action:hover {
+    background-color: @gold_pale;
+}
+
+button.destructive-action {
+    background-color: @error;
+    border-color: #B44A3A;
+    color: #FFFFFF;
+}
+
+button.flat {
+    background-color: transparent;
+    border-color: transparent;
+}
+
+button.flat:hover {
+    background-color: @bg_light;
+    border-color: @border;
+}
+
+/* linked buttons */
+.linked button {
+    border-radius: 0;
+    border-left-width: 0;
+}
+.linked button:first-child {
+    border-radius: 6px 0 0 6px;
+    border-left-width: 1px;
+}
+.linked button:last-child {
+    border-radius: 0 6px 6px 0;
+}
+
+/* ---------- entries ---------- */
+entry {
+    background-color: @bg_dark;
+    color: @fg;
+    border: 1px solid @border;
+    border-radius: 6px;
+    padding: 5px 8px;
+    min-height: 28px;
+    caret-color: @gold;
+}
+
+entry:focus {
+    border-color: @gold;
+    box-shadow: 0 0 0 1px @gold;
+}
+
+entry:disabled {
+    color: @fg_faint;
+    background-color: @bg;
+}
+
+entry selection {
+    background-color: @sel_bg;
+    color: @sel_fg;
+}
+
+entry progress {
+    background-color: @gold;
+}
+
+/* ---------- menus ---------- */
+menu, .menu, menubar menu, context-menu {
+    background-color: @bg_light;
+    border: 1px solid @border_light;
+    border-radius: 8px;
+    padding: 4px;
+}
+
+menuitem, .menuitem {
+    color: @fg;
+    padding: 6px 12px;
+    border-radius: 5px;
+}
+
+menuitem:hover, .menuitem:hover {
+    background-color: @gold;
+    color: @sel_fg;
+}
+
+menuitem:disabled, .menuitem:disabled {
+    color: @fg_faint;
+}
+
+menubar {
+    background-color: @headerbar;
+    color: @fg;
+    padding: 2px 4px;
+}
+
+menubar > menuitem {
+    padding: 4px 10px;
+}
+
+menubar > menuitem:hover {
+    background-color: @bg_lighter;
+    color: @fg;
+}
+
+/* ---------- notebook / tabs ---------- */
+notebook {
+    background-color: @bg;
+}
+
+notebook header {
+    background-color: @bg_dark;
+    border-bottom: 1px solid @border;
+}
+
+notebook tab {
+    background-color: @bg_dark;
+    color: @fg_dim;
+    border: 1px solid @border;
+    border-bottom: none;
+    border-radius: 6px 6px 0 0;
+    padding: 6px 14px;
+}
+
+notebook tab:checked {
+    background-color: @bg;
+    color: @fg;
+    box-shadow: inset 0 2px 0 @gold;
+}
+
+notebook tab:hover {
+    color: @fg;
+}
+
+/* ---------- scrollbars ---------- */
+scrollbar {
+    background-color: transparent;
+}
+
+scrollbar slider {
+    background-color: @border_light;
+    border-radius: 8px;
+    min-width: 10px;
+    min-height: 10px;
+    border: 2px solid transparent;
+    background-clip: padding-box;
+}
+
+scrollbar slider:hover {
+    background-color: @gold;
+}
+
+scrollbar trough {
+    background-color: transparent;
+}
+
+/* ---------- check / radio / switch ---------- */
+check, radio {
+    min-width: 16px;
+    min-height: 16px;
+    border: 1px solid @border_light;
+    border-radius: 3px;
+    background-color: @bg_dark;
+    color: @fg;
+}
+
+radio { border-radius: 50%; }
+
+check:checked, radio:checked {
+    background-color: @gold;
+    border-color: @gold_dark;
+    color: @sel_fg;
+}
+
+switch {
+    background-color: @bg_light;
+    border: 1px solid @border;
+    border-radius: 14px;
+    min-width: 44px;
+    min-height: 24px;
+}
+
+switch:checked {
+    background-color: @gold;
+    border-color: @gold_dark;
+}
+
+switch slider {
+    background-color: @fg;
+    border-radius: 50%;
+    min-width: 18px;
+    min-height: 18px;
+    margin: 2px;
+}
+
+/* ---------- scale / slider ---------- */
+scale trough {
+    background-color: @bg_light;
+    border: 1px solid @border;
+    border-radius: 6px;
+    min-height: 8px;
+}
+
+scale highlight {
+    background-color: @gold;
+    border-radius: 6px;
+}
+
+scale slider {
+    background-color: @fg;
+    border: 1px solid @border_light;
+    border-radius: 50%;
+    min-width: 16px;
+    min-height: 16px;
+}
+
+/* ---------- progress ---------- */
+progressbar trough {
+    background-color: @bg_light;
+    border: 1px solid @border;
+    border-radius: 6px;
+    min-height: 8px;
+}
+
+progressbar progress {
+    background-color: @gold;
+    border-radius: 6px;
+}
+
+progressbar text {
+    color: @fg;
+}
+
+/* ---------- treeview / lists ---------- */
+treeview, list, listview {
+    background-color: @bg;
+    color: @fg;
+}
+
+treeview:selected, list row:selected {
+    background-color: @gold;
+    color: @sel_fg;
+}
+
+treeview header button {
+    background-color: @bg_dark;
+    color: @fg_dim;
+    border: 1px solid @border;
+    border-radius: 0;
+}
+
+treeview header button:hover {
+    color: @fg;
+}
+
+list row {
+    padding: 4px 8px;
+}
+
+list row:hover {
+    background-color: @bg_light;
+}
+
+/* ---------- sidebar ---------- */
+.sidebar, placessidebar, .sidebar list {
+    background-color: @bg_dark;
+    color: @fg;
+}
+
+.sidebar row:selected, placessidebar row:selected {
+    background-color: @gold;
+    color: @sel_fg;
+}
+
+/* ---------- toolbar / statusbar ---------- */
+toolbar {
+    background-color: @bg_dark;
+    border-bottom: 1px solid @border;
+    padding: 4px;
+}
+
+statusbar {
+    background-color: @bg_dark;
+    color: @fg_dim;
+    border-top: 1px solid @border;
+}
+
+/* ---------- combobox / spinbutton ---------- */
+combobox button.combo {
+    background-color: @bg_light;
+    border: 1px solid @border;
+    border-radius: 6px;
+}
+
+combobox button.combo:hover {
+    border-color: @border_light;
+}
+
+spinbutton {
+    background-color: @bg_dark;
+    border: 1px solid @border;
+    border-radius: 6px;
+    color: @fg;
+}
+
+spinbutton:focus {
+    border-color: @gold;
+}
+
+/* ---------- tooltip / infobar / popover ---------- */
+tooltip {
+    background-color: @bg_lighter;
+    color: @fg;
+    border: 1px solid @gold;
+    border-radius: 6px;
+    padding: 6px 8px;
+}
+
+infobar {
+    background-color: @bg_light;
+    color: @fg;
+    border-bottom: 1px solid @border;
+}
+
+infobar.info { background-color: @bg_light; }
+infobar.warning { background-color: #3A2E10; }
+infobar.error { background-color: #3A1A14; }
+
+popover {
+    background-color: @bg_light;
+    border: 1px solid @border_light;
+    border-radius: 8px;
+    padding: 8px;
+}
+
+/* ---------- dialogs / file chooser ---------- */
+dialog, messagedialog {
+    background-color: @bg;
+    color: @fg;
+}
+
+dialog .dialog-action-area button {
+    padding: 6px 16px;
+}
+
+filechooser {
+    background-color: @bg;
+    color: @fg;
+}
+
+/* ---------- spinner / misc ---------- */
+spinner {
+    color: @gold;
+}
+
+textview, textview text {
+    background-color: @bg_dark;
+    color: @fg;
+    caret-color: @gold;
+}
+
+textview selection {
+    background-color: @sel_bg;
+    color: @sel_fg;
+}
+
+expander title {
+    color: @fg;
+}
+
+expander title:hover {
+    color: @gold;
+}
+
+.link, link {
+    color: @gold;
+}
+
+.link:hover, link:hover {
+    color: @gold_pale;
+}
+
+calendar {
+    background-color: @bg_dark;
+    color: @fg;
+    border: 1px solid @border;
+}
+
+calendar:selected {
+    background-color: @gold;
+    color: @sel_fg;
+}
+
+calendar.header {
+    background-color: @headerbar;
+    color: @fg;
+}
+
+/* backdrop: unfocused windows go a touch dimmer */
+window:backdrop, .background:backdrop {
+    background-color: @bg_dark;
+}
+
+headerbar:backdrop, .titlebar:backdrop {
+    background-color: #081020;
+}

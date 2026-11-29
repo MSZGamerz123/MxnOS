@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=X-GNOME-Metatheme
+Name=MxnOS
+Comment=MxnOS custom theme — navy and gold, hexagon badge. Built for MxnOS v0.4.
+Encoding=UTF-8
+
+[X-GNOME-Metatheme]
+GtkTheme=MxnOS
+MetacityTheme=MxnOS
+IconTheme=MxnOS
+CursorTheme=DMZ-White
+ButtonLayout=menu:minimize,maximize,close

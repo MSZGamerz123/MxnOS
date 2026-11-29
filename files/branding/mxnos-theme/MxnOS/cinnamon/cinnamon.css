@@ -1,0 +1,532 @@
+/* MxnOS Cinnamon shell theme — v0.4. Built from scratch for MxnOS:
+   navy #0D1526 + gold #E8B64C. Panel, menu, applets, notifications,
+   window list, OSD, dialogs. No third-party theme code. */
+
+stage {
+    font-family: "Ubuntu", "Cantarell", sans-serif;
+    font-size: 10pt;
+    color: #E8EAF0;
+}
+
+/* ---------- panel (taskbar) ---------- */
+#panel {
+    background-color: #0A1120;
+    color: #E8EAF0;
+    font-size: 10pt;
+    font-weight: bold;
+    height: 34px;
+    border-top: 1px solid #2A3550;
+    box-shadow: 0 -1px 0 rgba(0, 0, 0, 0.4);
+}
+
+#panelLeft, #panelCenter, #panelRight {
+    spacing: 0;
+}
+
+.panel-top {
+    border-top: 0;
+    border-bottom: 1px solid #2A3550;
+    box-shadow: 0 1px 0 rgba(0, 0, 0, 0.4);
+}
+
+.panel-bottom {
+    border-top: 1px solid #2A3550;
+}
+
+/* applets on the panel */
+.applet-box {
+    color: #E8EAF0;
+    padding: 0 6px;
+    border-bottom: 2px solid transparent;
+}
+
+.applet-box:hover {
+    background-color: #1E2E4D;
+    border-bottom: 2px solid #E8B64C;
+    color: #FFFFFF;
+}
+
+.applet-box:active, .applet-box:checked {
+    background-color: #16233D;
+    border-bottom: 2px solid #E8B64C;
+}
+
+.applet-label {
+    color: #E8EAF0;
+    font-weight: bold;
+}
+
+.applet-icon {
+    color: #E8B64C;
+    icon-size: 18px;
+}
+
+.applet-separator {
+    color: #2A3550;
+}
+
+/* menu button (start) — hexagon gold */
+.menu-icon {
+    icon-size: 22px;
+}
+
+/* ---------- main menu ---------- */
+.menu {
+    background-color: #0D1526;
+    color: #E8EAF0;
+    border: 1px solid #3A4A6E;
+    border-radius: 10px;
+    padding: 10px;
+}
+
+.menu-favorites-box {
+    background-color: #080E1C;
+    border: 1px solid #2A3550;
+    border-radius: 8px;
+    padding: 8px;
+}
+
+.menu-favorites-button {
+    color: #E8EAF0;
+    padding: 6px 8px;
+    border-radius: 6px;
+}
+
+.menu-favorites-button:hover {
+    background-color: #E8B64C;
+    color: #0D1526;
+}
+
+.menu-applications-outer-box {
+    padding: 4px;
+}
+
+.menu-application-button {
+    color: #E8EAF0;
+    padding: 5px 8px;
+    border-radius: 6px;
+}
+
+.menu-application-button:hover {
+    background-color: #E8B64C;
+    color: #0D1526;
+}
+
+.menu-application-button-selected {
+    background-color: #E8B64C;
+    color: #0D1526;
+    border-radius: 6px;
+}
+
+.menu-category-button {
+    color: #9AA7C0;
+    padding: 5px 8px;
+    border-radius: 6px;
+}
+
+.menu-category-button:hover {
+    background-color: #1E2E4D;
+    color: #E8EAF0;
+}
+
+.menu-category-button-selected {
+    background-color: #16233D;
+    color: #E8B64C;
+    border-left: 3px solid #E8B64C;
+    border-radius: 0 6px 6px 0;
+}
+
+.menu-search-box {
+    padding: 4px 0;
+}
+
+.menu-search-entry {
+    background-color: #080E1C;
+    color: #E8EAF0;
+    border: 1px solid #2A3550;
+    border-radius: 6px;
+    padding: 6px 8px;
+    caret-color: #E8B64C;
+    selection-background-color: #E8B64C;
+    selected-color: #0D1526;
+}
+
+.menu-search-entry:focus {
+    border: 1px solid #E8B64C;
+}
+
+/* ---------- popup menus ---------- */
+.popup-menu {
+    background-color: #16233D;
+    color: #E8EAF0;
+    border: 1px solid #3A4A6E;
+    border-radius: 8px;
+    padding: 4px;
+}
+
+.popup-menu-item {
+    color: #E8EAF0;
+    padding: 6px 12px;
+    border-radius: 5px;
+}
+
+.popup-menu-item:active {
+    background-color: #E8B64C;
+    color: #0D1526;
+}
+
+.popup-menu-item:insensitive {
+    color: #6B7A96;
+}
+
+.popup-separator-menu-item {
+    background-color: #2A3550;
+    height: 1px;
+}
+
+.popup-sub-menu {
+    background-color: #0D1526;
+    border: 1px solid #2A3550;
+    border-radius: 6px;
+}
+
+/* ---------- window list (taskbar buttons) ---------- */
+.window-list-box {
+    spacing: 2px;
+    padding: 0 2px;
+}
+
+.window-list-item-box {
+    background-color: transparent;
+    color: #E8EAF0;
+    border: 1px solid transparent;
+    border-bottom: 2px solid transparent;
+    border-radius: 6px 6px 0 0;
+    padding: 2px 10px;
+}
+
+.window-list-item-box:hover {
+    background-color: #1E2E4D;
+}
+
+.window-list-item-box:active,
+.window-list-item-box:checked,
+.window-list-item-box:focus {
+    background-color: #16233D;
+    border-bottom: 2px solid #E8B64C;
+}
+
+.window-list-item-label {
+    color: #E8EAF0;
+    font-weight: normal;
+}
+
+.window-list-item-box:active .window-list-item-label,
+.window-list-item-box:checked .window-list-item-label {
+    font-weight: bold;
+}
+
+.window-list-preview {
+    background-color: #0D1526;
+    border: 1px solid #3A4A6E;
+    border-radius: 8px;
+    padding: 8px;
+    color: #E8EAF0;
+}
+
+/* ---------- notifications ---------- */
+#notification {
+    background-color: #16233D;
+    color: #E8EAF0;
+    border: 1px solid #E8B64C;
+    border-radius: 10px;
+    padding: 12px;
+    spacing: 8px;
+}
+
+.notification-button {
+    background-color: #1E2E4D;
+    color: #E8EAF0;
+    border: 1px solid #2A3550;
+    border-radius: 6px;
+    padding: 5px 12px;
+}
+
+.notification-button:hover {
+    background-color: #E8B64C;
+    color: #0D1526;
+}
+
+.notification-icon {
+    icon-size: 32px;
+}
+
+/* ---------- OSD (volume / brightness) ---------- */
+.osd-window {
+    background-color: #0D1526;
+    color: #E8EAF0;
+    border: 1px solid #3A4A6E;
+    border-radius: 10px;
+    padding: 16px;
+    spacing: 8px;
+}
+
+.osd-window .level {
+    background-color: #1E2E4D;
+    border-radius: 6px;
+    height: 8px;
+}
+
+.osd-window .level-bar {
+    background-color: #E8B64C;
+    border-radius: 6px;
+}
+
+/* ---------- modal dialogs / run dialog ---------- */
+.modal-dialog {
+    background-color: #0D1526;
+    color: #E8EAF0;
+    border: 1px solid #3A4A6E;
+    border-radius: 12px;
+    padding: 20px;
+}
+
+.modal-dialog-button {
+    background-color: #16233D;
+    color: #E8EAF0;
+    border: 1px solid #2A3550;
+    border-radius: 6px;
+    padding: 6px 16px;
+}
+
+.modal-dialog-button:hover {
+    background-color: #E8B64C;
+    color: #0D1526;
+}
+
+.modal-dialog-button:default {
+    background-color: #E8B64C;
+    color: #0D1526;
+    font-weight: bold;
+}
+
+.run-dialog-entry {
+    background-color: #080E1C;
+    color: #E8EAF0;
+    border: 1px solid #2A3550;
+    border-radius: 6px;
+    padding: 8px 10px;
+    caret-color: #E8B64C;
+    selection-background-color: #E8B64C;
+    selected-color: #0D1526;
+}
+
+.run-dialog-entry:focus {
+    border: 1px solid #E8B64C;
+}
+
+/* ---------- calendar / clock applet ---------- */
+.calendar {
+    background-color: #0D1526;
+    color: #E8EAF0;
+    border: 1px solid #3A4A6E;
+    border-radius: 8px;
+    padding: 8px;
+}
+
+.calendar-today {
+    background-color: #E8B64C;
+    color: #0D1526;
+    font-weight: bold;
+    border-radius: 50%;
+}
+
+.calendar-day {
+    color: #E8EAF0;
+    border-radius: 50%;
+    padding: 2px;
+}
+
+.calendar-day:hover {
+    background-color: #1E2E4D;
+}
+
+.calendar-weekend {
+    color: #9AA7C0;
+}
+
+.datemenu-date-label {
+    color: #E8EAF0;
+    font-size: 12pt;
+    font-weight: bold;
+}
+
+/* ---------- workspace switcher / overview ---------- */
+.workspace-switcher {
+    background-color: #080E1C;
+    color: #E8EAF0;
+}
+
+.workspace-button {
+    color: #9AA7C0;
+    padding: 2px 8px;
+    border-radius: 4px;
+}
+
+.workspace-button:hover {
+    background-color: #1E2E4D;
+    color: #E8EAF0;
+}
+
+.workspace-button:outlined {
+    background-color: #E8B64C;
+    color: #0D1526;
+    font-weight: bold;
+}
+
+#overview {
+    background-color: rgba(8, 14, 28, 0.85);
+    spacing: 12px;
+}
+
+.window-caption {
+    background-color: #0D1526;
+    color: #E8EAF0;
+    border: 1px solid #3A4A6E;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-weight: bold;
+}
+
+.workspace-overview {
+    border: 1px solid #2A3550;
+    border-radius: 8px;
+}
+
+/* ---------- alt-tab switcher ---------- */
+.switcher-list {
+    background-color: #0D1526;
+    color: #E8EAF0;
+    border: 1px solid #3A4A6E;
+    border-radius: 12px;
+    padding: 14px;
+}
+
+.switcher-list-item-container {
+    spacing: 8px;
+}
+
+.switcher-list-item {
+    color: #E8EAF0;
+    border-radius: 8px;
+    padding: 8px;
+}
+
+.switcher-list-item:selected {
+    background-color: #E8B64C;
+    color: #0D1526;
+}
+
+.switcher-list-label {
+    color: #E8EAF0;
+    font-weight: bold;
+}
+
+/* ---------- expo ---------- */
+.expo-workspace {
+    border: 2px solid #2A3550;
+    border-radius: 8px;
+}
+
+.expo-workspace:active {
+    border: 2px solid #E8B64C;
+}
+
+.expo-background {
+    background-color: #080E1C;
+}
+
+/* ---------- sound / sliders ---------- */
+.slider {
+    height: 8px;
+    background-color: #1E2E4D;
+    border-radius: 6px;
+}
+
+.slider-bar {
+    background-color: #E8B64C;
+    border-radius: 6px;
+}
+
+.sound-player StButton {
+    color: #E8EAF0;
+    border-radius: 6px;
+    padding: 4px 8px;
+}
+
+.sound-player StButton:hover {
+    background-color: #E8B64C;
+    color: #0D1526;
+}
+
+/* ---------- keyboard / misc ---------- */
+.keyboard-key {
+    background-color: #16233D;
+    color: #E8EAF0;
+    border: 1px solid #2A3550;
+    border-radius: 6px;
+    padding: 8px;
+}
+
+.keyboard-key:hover {
+    background-color: #E8B64C;
+    color: #0D1526;
+}
+
+.check-box StBin {
+    width: 16px;
+    height: 16px;
+    background-color: #080E1C;
+    border: 1px solid #3A4A6E;
+    border-radius: 3px;
+}
+
+.check-box:checked StBin {
+    background-color: #E8B64C;
+}
+
+.toggle-switch {
+    width: 44px;
+    height: 22px;
+}
+
+.toggle-switch-us {
+    background-color: #1E2E4D;
+    border: 1px solid #2A3550;
+    border-radius: 11px;
+}
+
+.toggle-switch-us:checked {
+    background-color: #E8B64C;
+}
+
+.desklet {
+    color: #E8EAF0;
+}
+
+.desklet-with-borders {
+    background-color: #0D1526;
+    border: 1px solid #3A4A6E;
+    border-radius: 10px;
+    padding: 10px;
+    color: #E8EAF0;
+}
+
+.info-osd {
+    background-color: #16233D;
+    color: #E8EAF0;
+    border: 1px solid #E8B64C;
+    border-radius: 8px;
+    padding: 10px 16px;
+    font-weight: bold;
+}

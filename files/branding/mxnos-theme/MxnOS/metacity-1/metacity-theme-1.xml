@@ -1,0 +1,267 @@
+<?xml version="1.0"?>
+<!-- MxnOS Metacity window-border theme — v0.4. Built from scratch for
+     MxnOS: navy #0D1526 titlebar, gold #E8B64C accents, white title text.
+     No third-party theme code. -->
+<metacity_theme>
+  <info>
+    <name>MxnOS</name>
+    <author>MxnOS team</author>
+    <copyright>MxnOS v0.4</copyright>
+    <date>2026-11-29</date>
+    <description>MxnOS custom window borders — navy and gold.</description>
+  </info>
+
+  <frame_geometry name="normal" title_scale="medium" rounded_top_left="8" rounded_top_right="8" rounded_bottom_left="0" rounded_bottom_right="0">
+    <distance name="left_width" value="1"/>
+    <distance name="right_width" value="1"/>
+    <distance name="bottom_height" value="1"/>
+    <distance name="left_titlebar_edge" value="6"/>
+    <distance name="right_titlebar_edge" value="6"/>
+    <distance name="title_vertical_pad" value="6"/>
+    <border name="title_border" left="6" right="6" top="2" bottom="2"/>
+    <border name="button_border" left="2" right="2" top="2" bottom="2"/>
+    <distance name="button_width" value="20"/>
+    <distance name="button_height" value="20"/>
+    <distance name="button_aspect" value="1.0"/>
+  </frame_geometry>
+
+  <frame_geometry name="normal_max" title_scale="medium" rounded_top_left="0" rounded_top_right="0" rounded_bottom_left="0" rounded_bottom_right="0">
+    <distance name="left_width" value="0"/>
+    <distance name="right_width" value="0"/>
+    <distance name="bottom_height" value="0"/>
+    <distance name="left_titlebar_edge" value="6"/>
+    <distance name="right_titlebar_edge" value="6"/>
+    <distance name="title_vertical_pad" value="6"/>
+    <border name="title_border" left="6" right="6" top="2" bottom="2"/>
+    <border name="button_border" left="2" right="2" top="2" bottom="2"/>
+    <distance name="button_width" value="20"/>
+    <distance name="button_height" value="20"/>
+    <distance name="button_aspect" value="1.0"/>
+  </frame_geometry>
+
+  <frame_geometry name="border" title_scale="medium" has_title="false" rounded_top_left="4" rounded_top_right="4" rounded_bottom_left="4" rounded_bottom_right="4">
+    <distance name="left_width" value="1"/>
+    <distance name="right_width" value="1"/>
+    <distance name="bottom_height" value="1"/>
+    <distance name="left_titlebar_edge" value="0"/>
+    <distance name="right_titlebar_edge" value="0"/>
+    <distance name="button_width" value="0"/>
+    <distance name="button_height" value="0"/>
+  </frame_geometry>
+
+  <!-- titlebar background: navy, slightly lighter when focused -->
+  <draw_ops name="titlebar_focused">
+    <rectangle color="#0A1120" x="0" y="0" width="width" height="height"/>
+    <line color="#2A3550" x1="0" y1="height - 1" x2="width" y2="height - 1"/>
+  </draw_ops>
+
+  <draw_ops name="titlebar_unfocused">
+    <rectangle color="#080E1C" x="0" y="0" width="width" height="height"/>
+    <line color="#1E2E4D" x1="0" y1="height - 1" x2="width" y2="height - 1"/>
+  </draw_ops>
+
+  <!-- window body border: thin navy edge -->
+  <draw_ops name="frame_focused">
+    <rectangle color="#2A3550" x="0" y="0" width="width" height="height" filled="false"/>
+  </draw_ops>
+
+  <draw_ops name="frame_unfocused">
+    <rectangle color="#1E2E4D" x="0" y="0" width="width" height="height" filled="false"/>
+  </draw_ops>
+
+  <!-- buttons: round-ish navy buttons; gold on hover, gold close -->
+  <draw_ops name="button_normal">
+    <rectangle color="#16233D" x="1" y="1" width="width - 2" height="height - 2"/>
+    <rectangle color="#2A3550" x="0" y="0" width="width" height="height" filled="false"/>
+  </draw_ops>
+
+  <draw_ops name="button_prelight">
+    <rectangle color="#E8B64C" x="1" y="1" width="width - 2" height="height - 2"/>
+    <rectangle color="#C99327" x="0" y="0" width="width" height="height" filled="false"/>
+  </draw_ops>
+
+  <draw_ops name="button_pressed">
+    <rectangle color="#C99327" x="1" y="1" width="width - 2" height="height - 2"/>
+    <rectangle color="#E8B64C" x="0" y="0" width="width" height="height" filled="false"/>
+  </draw_ops>
+
+  <!-- button glyphs (drawn in the button colour) -->
+  <draw_ops name="glyph_close">
+    <line color="#E8EAF0" x1="5" y1="5" x2="width - 5" y2="height - 5" width="2"/>
+    <line color="#E8EAF0" x1="width - 5" y1="5" x2="5" y2="height - 5" width="2"/>
+  </draw_ops>
+
+  <draw_ops name="glyph_close_prelight">
+    <line color="#0D1526" x1="5" y1="5" x2="width - 5" y2="height - 5" width="2"/>
+    <line color="#0D1526" x1="width - 5" y1="5" x2="5" y2="height - 5" width="2"/>
+  </draw_ops>
+
+  <draw_ops name="glyph_minimize">
+    <line color="#E8EAF0" x1="5" y1="height - 6" x2="width - 5" y2="height - 6" width="2"/>
+  </draw_ops>
+
+  <draw_ops name="glyph_minimize_prelight">
+    <line color="#0D1526" x1="5" y1="height - 6" x2="width - 5" y2="height - 6" width="2"/>
+  </draw_ops>
+
+  <draw_ops name="glyph_maximize">
+    <rectangle color="#E8EAF0" x="5" y="5" width="width - 10" height="height - 10" filled="false"/>
+  </draw_ops>
+
+  <draw_ops name="glyph_maximize_prelight">
+    <rectangle color="#0D1526" x="5" y="5" width="width - 10" height="height - 10" filled="false"/>
+  </draw_ops>
+
+  <draw_ops name="glyph_unmaximize">
+    <rectangle color="#E8EAF0" x="5" y="8" width="width - 12" height="height - 13" filled="false"/>
+    <rectangle color="#E8EAF0" x="8" y="5" width="width - 12" height="height - 13" filled="false"/>
+  </draw_ops>
+
+  <draw_ops name="glyph_unmaximize_prelight">
+    <rectangle color="#0D1526" x="5" y="8" width="width - 12" height="height - 13" filled="false"/>
+    <rectangle color="#0D1526" x="8" y="5" width="width - 12" height="height - 13" filled="false"/>
+  </draw_ops>
+
+  <!-- title text -->
+  <draw_ops name="title_focused">
+    <title color="#E8EAF0" x="0" y="0"/>
+  </draw_ops>
+
+  <draw_ops name="title_unfocused">
+    <title color="#9AA7C0" x="0" y="0"/>
+  </draw_ops>
+
+  <!-- frame styles -->
+  <frame_style name="normal_focused" geometry="normal">
+    <piece position="entire_background" draw_ops="frame_focused"/>
+    <piece position="titlebar" draw_ops="titlebar_focused"/>
+    <piece position="title" draw_ops="title_focused"/>
+    <button function="close" state="normal" draw_ops="button_normal"/>
+    <button function="close" state="prelight" draw_ops="button_prelight"/>
+    <button function="close" state="pressed" draw_ops="button_pressed"/>
+    <button function="maximize" state="normal" draw_ops="button_normal"/>
+    <button function="maximize" state="prelight" draw_ops="button_prelight"/>
+    <button function="maximize" state="pressed" draw_ops="button_pressed"/>
+    <button function="minimize" state="normal" draw_ops="button_normal"/>
+    <button function="minimize" state="prelight" draw_ops="button_prelight"/>
+    <button function="minimize" state="pressed" draw_ops="button_pressed"/>
+    <button function="close" state="normal" draw_ops="glyph_close"/>
+    <button function="close" state="prelight" draw_ops="glyph_close_prelight"/>
+    <button function="close" state="pressed" draw_ops="glyph_close_prelight"/>
+    <button function="maximize" state="normal" draw_ops="glyph_maximize"/>
+    <button function="maximize" state="prelight" draw_ops="glyph_maximize_prelight"/>
+    <button function="maximize" state="pressed" draw_ops="glyph_maximize_prelight"/>
+    <button function="minimize" state="normal" draw_ops="glyph_minimize"/>
+    <button function="minimize" state="prelight" draw_ops="glyph_minimize_prelight"/>
+    <button function="minimize" state="pressed" draw_ops="glyph_minimize_prelight"/>
+  </frame_style>
+
+  <frame_style name="normal_unfocused" geometry="normal">
+    <piece position="entire_background" draw_ops="frame_unfocused"/>
+    <piece position="titlebar" draw_ops="titlebar_unfocused"/>
+    <piece position="title" draw_ops="title_unfocused"/>
+    <button function="close" state="normal" draw_ops="button_normal"/>
+    <button function="close" state="prelight" draw_ops="button_prelight"/>
+    <button function="close" state="pressed" draw_ops="button_pressed"/>
+    <button function="maximize" state="normal" draw_ops="button_normal"/>
+    <button function="maximize" state="prelight" draw_ops="button_prelight"/>
+    <button function="maximize" state="pressed" draw_ops="button_pressed"/>
+    <button function="minimize" state="normal" draw_ops="button_normal"/>
+    <button function="minimize" state="prelight" draw_ops="button_prelight"/>
+    <button function="minimize" state="pressed" draw_ops="button_pressed"/>
+    <button function="close" state="normal" draw_ops="glyph_close"/>
+    <button function="close" state="prelight" draw_ops="glyph_close_prelight"/>
+    <button function="close" state="pressed" draw_ops="glyph_close_prelight"/>
+    <button function="maximize" state="normal" draw_ops="glyph_maximize"/>
+    <button function="maximize" state="prelight" draw_ops="glyph_maximize_prelight"/>
+    <button function="maximize" state="pressed" draw_ops="glyph_maximize_prelight"/>
+    <button function="minimize" state="normal" draw_ops="glyph_minimize"/>
+    <button function="minimize" state="prelight" draw_ops="glyph_minimize_prelight"/>
+    <button function="minimize" state="pressed" draw_ops="glyph_minimize_prelight"/>
+  </frame_style>
+
+  <frame_style name="normal_max_focused" geometry="normal_max">
+    <piece position="entire_background" draw_ops="frame_focused"/>
+    <piece position="titlebar" draw_ops="titlebar_focused"/>
+    <piece position="title" draw_ops="title_focused"/>
+    <button function="close" state="normal" draw_ops="button_normal"/>
+    <button function="close" state="prelight" draw_ops="button_prelight"/>
+    <button function="close" state="pressed" draw_ops="button_pressed"/>
+    <button function="maximize" state="normal" draw_ops="button_normal"/>
+    <button function="maximize" state="prelight" draw_ops="button_prelight"/>
+    <button function="maximize" state="pressed" draw_ops="button_pressed"/>
+    <button function="minimize" state="normal" draw_ops="button_normal"/>
+    <button function="minimize" state="prelight" draw_ops="button_prelight"/>
+    <button function="minimize" state="pressed" draw_ops="button_pressed"/>
+    <button function="close" state="normal" draw_ops="glyph_close"/>
+    <button function="close" state="prelight" draw_ops="glyph_close_prelight"/>
+    <button function="close" state="pressed" draw_ops="glyph_close_prelight"/>
+    <button function="maximize" state="normal" draw_ops="glyph_unmaximize"/>
+    <button function="maximize" state="prelight" draw_ops="glyph_unmaximize_prelight"/>
+    <button function="maximize" state="pressed" draw_ops="glyph_unmaximize_prelight"/>
+    <button function="minimize" state="normal" draw_ops="glyph_minimize"/>
+    <button function="minimize" state="prelight" draw_ops="glyph_minimize_prelight"/>
+    <button function="minimize" state="pressed" draw_ops="glyph_minimize_prelight"/>
+  </frame_style>
+
+  <frame_style name="normal_max_unfocused" geometry="normal_max">
+    <piece position="entire_background" draw_ops="frame_unfocused"/>
+    <piece position="titlebar" draw_ops="titlebar_unfocused"/>
+    <piece position="title" draw_ops="title_unfocused"/>
+    <button function="close" state="normal" draw_ops="button_normal"/>
+    <button function="close" state="prelight" draw_ops="button_prelight"/>
+    <button function="close" state="pressed" draw_ops="button_pressed"/>
+    <button function="maximize" state="normal" draw_ops="button_normal"/>
+    <button function="maximize" state="prelight" draw_ops="button_prelight"/>
+    <button function="maximize" state="pressed" draw_ops="button_pressed"/>
+    <button function="minimize" state="normal" draw_ops="button_normal"/>
+    <button function="minimize" state="prelight" draw_ops="button_prelight"/>
+    <button function="minimize" state="pressed" draw_ops="button_pressed"/>
+    <button function="close" state="normal" draw_ops="glyph_close"/>
+    <button function="close" state="prelight" draw_ops="glyph_close_prelight"/>
+    <button function="close" state="pressed" draw_ops="glyph_close_prelight"/>
+    <button function="maximize" state="normal" draw_ops="glyph_unmaximize"/>
+    <button function="maximize" state="prelight" draw_ops="glyph_unmaximize_prelight"/>
+    <button function="maximize" state="pressed" draw_ops="glyph_unmaximize_prelight"/>
+    <button function="minimize" state="normal" draw_ops="glyph_minimize"/>
+    <button function="minimize" state="prelight" draw_ops="glyph_minimize_prelight"/>
+    <button function="minimize" state="pressed" draw_ops="glyph_minimize_prelight"/>
+  </frame_style>
+
+  <frame_style name="border_focused" geometry="border">
+    <piece position="entire_background" draw_ops="frame_focused"/>
+  </frame_style>
+
+  <frame_style name="border_unfocused" geometry="border">
+    <piece position="entire_background" draw_ops="frame_unfocused"/>
+  </frame_style>
+
+  <frame_style_set name="normal">
+    <frame focus="yes" state="normal" style="normal_focused"/>
+    <frame focus="no" state="normal" style="normal_unfocused"/>
+    <frame focus="yes" state="maximized" style="normal_max_focused"/>
+    <frame focus="no" state="maximized" style="normal_max_unfocused"/>
+    <frame focus="yes" state="shaded" style="normal_focused"/>
+    <frame focus="no" state="shaded" style="normal_unfocused"/>
+    <frame focus="yes" state="maximized_and_shaded" style="normal_max_focused"/>
+    <frame focus="no" state="maximized_and_shaded" style="normal_max_unfocused"/>
+  </frame_style_set>
+
+  <frame_style_set name="border">
+    <frame focus="yes" state="normal" style="border_focused"/>
+    <frame focus="no" state="normal" style="border_unfocused"/>
+    <frame focus="yes" state="maximized" style="border_focused"/>
+    <frame focus="no" state="maximized" style="border_unfocused"/>
+    <frame focus="yes" state="shaded" style="border_focused"/>
+    <frame focus="no" state="shaded" style="border_unfocused"/>
+    <frame focus="yes" state="maximized_and_shaded" style="border_focused"/>
+    <frame focus="no" state="maximized_and_shaded" style="border_unfocused"/>
+  </frame_style_set>
+
+  <window type="normal" style_set="normal"/>
+  <window type="dialog" style_set="normal"/>
+  <window type="modal_dialog" style_set="normal"/>
+  <window type="menu" style_set="border"/>
+  <window type="utility" style_set="normal"/>
+  <window type="border" style_set="border"/>
+</metacity_theme>

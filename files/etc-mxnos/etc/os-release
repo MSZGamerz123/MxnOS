@@ -1,9 +1,9 @@
 NAME="MxnOS"
-VERSION="0.1 (Zena)"
+VERSION="0.3 (Zena)"
 ID=mxnos
 ID_LIKE="ubuntu debian"
-PRETTY_NAME="MxnOS v0.1"
-VERSION_ID="0.1"
+PRETTY_NAME="MxnOS v0.3"
+VERSION_ID="0.3"
 HOME_URL="https://github.com/MSZGamerz123"
 SUPPORT_URL="https://github.com/MSZGamerz123"
 BUG_REPORT_URL="https://github.com/MSZGamerz123"

@@ -1,0 +1,28 @@
+# MxnOS GTK2 fallback — v0.4. Minimal: navy/gold colours so older GTK2
+# apps are not blinding white. GTK3/Cinnamon carry the real theme.
+gtk-color-scheme = "bg_color:#0D1526\nfg_color:#E8EAF0\nbase_color:#080E1C\ntext_color:#E8EAF0\nselected_bg_color:#E8B64C\nselected_fg_color:#0D1526\ntooltip_bg_color:#1E2E4D\ntooltip_fg_color:#E8EAF0"
+
+style "mxnos-default" {
+    bg[NORMAL] = "#0D1526"
+    bg[ACTIVE] = "#16233D"
+    bg[PRELIGHT] = "#1E2E4D"
+    bg[SELECTED] = "#E8B64C"
+    bg[INSENSITIVE] = "#080E1C"
+    fg[NORMAL] = "#E8EAF0"
+    fg[ACTIVE] = "#E8EAF0"
+    fg[PRELIGHT] = "#FFFFFF"
+    fg[SELECTED] = "#0D1526"
+    fg[INSENSITIVE] = "#6B7A96"
+    base[NORMAL] = "#080E1C"
+    base[ACTIVE] = "#16233D"
+    base[PRELIGHT] = "#1E2E4D"
+    base[SELECTED] = "#E8B64C"
+    base[INSENSITIVE] = "#0D1526"
+    text[NORMAL] = "#E8EAF0"
+    text[ACTIVE] = "#E8EAF0"
+    text[PRELIGHT] = "#FFFFFF"
+    text[SELECTED] = "#0D1526"
+    text[INSENSITIVE] = "#6B7A96"
+}
+
+class "GtkWidget" style "mxnos-default"

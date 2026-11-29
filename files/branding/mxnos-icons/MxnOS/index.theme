@@ -1,0 +1,34 @@
+[Icon Theme]
+Name=MxnOS
+Comment=MxnOS custom icon theme — navy folders, gold accents, hexagon badge. Built for MxnOS v0.4. Base icons inherited from Mint-Y-Navy (stock Mint).
+Inherits=Mint-Y-Navy
+Directories=scalable/places,scalable/apps,scalable/devices,scalable/actions
+Example=folder
+
+[scalable/places]
+Size=48
+Type=Scalable
+MinSize=8
+MaxSize=512
+Context=Places
+
+[scalable/apps]
+Size=48
+Type=Scalable
+MinSize=8
+MaxSize=512
+Context=Applications
+
+[scalable/devices]
+Size=48
+Type=Scalable
+MinSize=8
+MaxSize=512
+Context=Devices
+
+[scalable/actions]
+Size=48
+Type=Scalable
+MinSize=8
+MaxSize=512
+Context=Actions

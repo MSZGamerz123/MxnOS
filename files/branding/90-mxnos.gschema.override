@@ -1,24 +1,34 @@
-# MxnOS default settings — Cinnamon desktop wallpaper + colours.
+# MxnOS default settings — v0.4 FULLY CUSTOM theme (third-party Windows-style theme removed).
 # Installed to /usr/share/glib-2.0/schemas/90-mxnos.gschema.override,
 # compiled with glib-compile-schemas inside the chroot.
+# Theme: MxnOS (custom-built, navy #0D1526 + gold #E8B64C, hexagon badge).
+# Icons: MxnOS (custom, inherits Mint-Y-Navy base). Panel: grouped window
+# list in the CENTER zone; menu left, tray + clock right.
 [org.cinnamon.desktop.background]
-picture-uri='file:///usr/share/backgrounds/mxnos/wallpaper.jpg'
+picture-uri='file:///usr/share/backgrounds/mxnos/mxnos-blue.jpg'
 picture-options='zoom'
 picture-opacity=100
 primary-color='#0D1526'
-secondary-color='#0D1526'
+secondary-color='#080E1C'
 color-shading-type='solid'
 
 [org.gnome.desktop.background]
-picture-uri='file:///usr/share/backgrounds/mxnos/wallpaper.jpg'
+picture-uri='file:///usr/share/backgrounds/mxnos/mxnos-blue.jpg'
 picture-options='zoom'
 primary-color='#0D1526'
-secondary-color='#0D1526'
+secondary-color='#080E1C'
 color-shading-type='solid'
 
 [org.cinnamon.theme]
-name='Mint-Y-Dark'
+name='MxnOS'
 
 [org.cinnamon.desktop.interface]
-gtk-theme='Mint-Y-Dark'
-icon-theme='Mint-Y'
+gtk-theme='MxnOS'
+icon-theme='MxnOS'
+
+[org.cinnamon.desktop.wm.preferences]
+theme='MxnOS'
+
+[org.cinnamon]
+panels-enabled=['1:0:bottom']
+enabled-applets=['panel1:left:0:menu@cinnamon.org', 'panel1:left:1:separator@cinnamon.org', 'panel1:center:0:grouped-window-list@cinnamon.org', 'panel1:right:0:systray@cinnamon.org', 'panel1:right:1:xapp-status@cinnamon.org', 'panel1:right:2:notifications@cinnamon.org', 'panel1:right:3:printers@cinnamon.org', 'panel1:right:4:removable-drives@cinnamon.org', 'panel1:right:5:keyboard@cinnamon.org', 'panel1:right:6:favorites@cinnamon.org', 'panel1:right:7:network@cinnamon.org', 'panel1:right:8:sound@cinnamon.org', 'panel1:right:9:power@cinnamon.org', 'panel1:right:10:calendar@cinnamon.org', 'panel1:right:11:cornerbar@cinnamon.org']

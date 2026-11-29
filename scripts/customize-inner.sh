@@ -29,6 +29,33 @@ fi
 echo "mxnos" > /etc/hostname
 sed -i 's/127.0.1.1.*/127.0.1.1\tmxnos/' /etc/hosts || echo "127.0.1.1	mxnos" >> /etc/hosts
 
+# --- 4b. v0.2 Windows 11-style GUI (added 2026-11-28) ---
+# Theme repos must be staged at /tmp/Win11-gtk-theme and /tmp/Win11-icon-theme
+# inside the chroot before this runs (host copies them from work/theme-src/).
+# Upstreams (GPL-3.0): yeyushengfan258/Win11-gtk-theme @ 49e30de,
+# yeyushengfan258/Win11-icon-theme @ a5b460a. Installers were READ, never
+# piped to bash. Gotchas found the hard way:
+# - upstream install.sh rejects '-t blue' (no such variant); default IS blue,
+#   so use '-t default'.
+# - the icon repo at a5b460a has NO bold/ dir, so do NOT pass -b.
+echo "-- v0.2: installing Win11 theme build deps --"
+DEBIAN_FRONTEND=noninteractive apt-get install -y sassc gtk2-engines-murrine gnome-themes-extra
+if [ -x /tmp/Win11-gtk-theme/install.sh ]; then
+    echo "-- v0.2: installing Win11 GTK theme (round windows, light+dark) --"
+    (cd /tmp/Win11-gtk-theme && ./install.sh -d /usr/share/themes -n Win11 -t default -c light -c dark -s standard --tweaks round)
+else
+    echo "  (Win11 GTK theme repo not staged at /tmp — skipping)"
+fi
+if [ -x /tmp/Win11-icon-theme/install.sh ]; then
+    echo "-- v0.2: installing Win11 icon theme --"
+    (cd /tmp/Win11-icon-theme && ./install.sh -d /usr/share/icons -n Win11 -t default)
+else
+    echo "  (Win11 icon theme repo not staged at /tmp — skipping)"
+fi
+# Defaults (wallpaper + theme + centered panel) come from
+# /usr/share/glib-2.0/schemas/90-mxnos.gschema.override (v0.2); recompile:
+glib-compile-schemas /usr/share/glib-2.0/schemas
+
 # --- 5. Cleanup: no apt caches, no machine-id, no old logs in the image ---
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/* /var/tmp/*
