@@ -433,8 +433,9 @@ void krt_poke(unsigned int addr, unsigned char v) {
 static unsigned long g_mb_magic = 0;
 static volatile unsigned long *g_mbi = 0;
 
-/* One 32-bit value as 0x........ (our printf has no %x). */
-static void krt_put_hex32(unsigned int v) {
+/* One 32-bit value as 0x........ (our printf has no %x). Shared
+   with bootload.c (M6), so not static. */
+void krt_put_hex32(unsigned int v) {
     int i;
     vga_putc('0');
     vga_putc('x');
@@ -444,8 +445,9 @@ static void krt_put_hex32(unsigned int v) {
     }
 }
 
-/* One 64-bit value as 0x................ (high half, then low half). */
-static void krt_put_hex64(unsigned int hi, unsigned int lo) {
+/* One 64-bit value as 0x................ (high half, then low half).
+   Shared with bootload.c (M6), so not static. */
+void krt_put_hex64(unsigned int hi, unsigned int lo) {
     int i;
     unsigned int halves[2];
     halves[0] = hi;
@@ -554,6 +556,35 @@ void krt_memmap_print(void) {
         n++;
     }
     printf("memmap: %d region(s)\n", (int)n);
+}
+
+/* The `bootinfo` shell command (M6): find the module GRUB loaded
+   under the string "bzImage" and hand it to bootload.c, which
+   parses and validates its setup header and prints every field.
+   The parser only reads and reports — nothing here jumps to Linux
+   or copies the kernel anywhere (that is M7). */
+void krt_bootinfo_print(void) {
+    unsigned int flags, count, addr, i;
+    if (g_mb_magic != MB_MAGIC || !g_mbi) {
+        vga_puts("bootinfo: no Multiboot info\n");
+        return;
+    }
+    flags = g_mbi[0];
+    if (!(flags & 0x8)) {
+        vga_puts("bootinfo: no module list in Multiboot info\n");
+        return;
+    }
+    count = g_mbi[5];
+    addr = g_mbi[6];
+    for (i = 0; i < count; i++) {
+        volatile unsigned int *m = (volatile unsigned int *)(addr + i * 16);
+        const char *s = (const char *)m[2];
+        if (s && strcmp(s, "bzImage") == 0) {
+            bootload_info_print(m[0], m[1] - m[0]);
+            return;
+        }
+    }
+    vga_puts("bootinfo: no bzImage module - GRUB did not load one\n");
 }
 
 /* Print every heap block (offset, size, free/in-use) — for debugging

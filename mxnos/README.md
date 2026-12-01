@@ -17,7 +17,8 @@ and the memory comes back.
 | `boot.s` | ~40 lines of assembly: Multiboot header, stack setup, calls `main`. |
 | `linker.ld` | Puts the kernel at 1 MB, Multiboot header first. |
 | `grub.cfg` | GRUB menu: one entry, loads the kernel. |
-| `krt.c` / `krt.h` | The freestanding runtime (see below). M2: PS/2 keyboard driver + real `fgets()`. M4: first-fit free-list allocator — `free()` really frees, blocks split and coalesce; `krt_memtest()` proves it at boot; `krt_mem_free()` / `krt_mem_used()` / `krt_mem_dump()` report on the heap. M4b: `krt_peek` / `krt_poke` (one raw byte at an address). M5: `krt_multiboot_init` + `krt_modules_print` / `krt_memmap_print` (GRUB's Multiboot info). |
+| `krt.c` / `krt.h` | The freestanding runtime (see below). M2: PS/2 keyboard driver + real `fgets()`. M4: first-fit free-list allocator — `free()` really frees, blocks split and coalesce; `krt_memtest()` proves it at boot; `krt_mem_free()` / `krt_mem_used()` / `krt_mem_dump()` report on the heap. M4b: `krt_peek` / `krt_poke` (one raw byte at an address). M5: `krt_multiboot_init` + `krt_modules_print` / `krt_memmap_print` (GRUB's Multiboot info). M6: `krt_bootinfo_print` (finds the bzImage module and hands it to `bootload.c`); `krt_put_hex32` / `krt_put_hex64` exported for it. |
+| `bootload.c` | The M6 bzImage header parser: reads the setup header from a module in memory, validates magic / HdrS / protocol / LOAD_HIGH / code32_start, detects XZ vs gzip from the payload magic bytes, and prints every field. Reports only — never jumps, never copies (that is M7). |
 | `stdio.h`, `stdlib.h`, `string.h`, `math.h` | Shim headers — ours, not the computer's. |
 | `build.sh` | Builds everything and boots it in QEMU. |
 | `test_m2.py` | The M2 keyboard proof (retired: M3 replaced the echo loop with the shell, so its checks no longer apply). |
@@ -27,8 +28,9 @@ and the memory comes back.
 | `m4b-test.kiro` | The M4b proof program: hex literals, `int()`, `peek`/`poke` — runs in the interpreter, compiled on the host, and as a QEMU kernel. |
 | `test_m4b.py` | The M4b proof: interpreter + compiled + QEMU, restores the shell kernel, then runs the M3/M4 regression. |
 | `test_m5.py` | The M5 proof: host stubs + QEMU boot with the dummy module; types `modules` / `memmap` / `exit` and checks the serial log, then runs the M3/M4/M4b regression. |
-| `grub.cfg` | GRUB menu: loads the kernel and the 256-byte `dummy.bin` module (M5) so `modules` has something to list. |
-| `linux-boot-design.md` | DESIGN ONLY: how a bootloader stage in KIRO could one day load a real Linux kernel (bzImage) and hand control to it. Nothing in it is built yet. |
+| `test_m6.py` | The M6 proof: host stub + QEMU boot with the dummy and bzImage modules; types `bootinfo` / `modules` / `exit` and checks every header field in the serial log, then runs the M3/M4/M4b/M5 regression. |
+| `grub.cfg` | GRUB menu: loads the kernel, the 256-byte `dummy.bin` module (M5) and the `bzImage` module (M6) so `bootinfo` has a real header to parse. |
+| `linux-boot-design.md` | DESIGN ONLY: how a bootloader stage in KIRO could one day load a real Linux kernel (bzImage) and hand control to it. M6 now parses a real bzImage header — but nothing jumps to Linux yet (that is M7). |
 | `mxnos.iso` | The bootable image (built, not source). |
 | `shot.png` | Screenshot of the boot from the latest `./build.sh` run. |
 | `serial.log` | The boot from the latest `./build.sh` run, from the serial port. |
@@ -337,13 +339,33 @@ log shows `Multiboot: magic OK`, `modules: 1 module(s)` with
 there is no Multiboot info. Full detail lives in Manjot's
 private build doc, not here.
 
+## M6: bootinfo — the kernel reads a real Linux kernel header (verified 2 Dec 2026)
+
+M6 parses the setup header of a real Linux kernel (bzImage,
+Linux 7.3.7-mxnos-tiny, 795,136 bytes) that GRUB loads as a
+module: the shell gained `bootinfo`, which validates the boot
+magic (`0xAA55`), the `HdrS` signature, the protocol (2.15),
+the `LOAD_HIGH` flag and the entry address, and detects the
+payload compression from its magic bytes (XZ, at file offset
+`0x4079`) — then prints every field. It only reports: nothing
+jumps to Linux and nothing is copied (that is M7). Verified:
+`./test_m6.py` exit 0 — the QEMU serial log shows
+`bootinfo: OK - header valid` with `pref_address:
+0x0000000000372000` and `init_size: 776424 bytes`, plus the
+known open issue: `code32_start` is `0x100000`, where the
+MxnOS kernel is linked (the 1 MB collision, for M7). The
+bzImage itself is a local build artifact, never pushed to
+GitHub. Full detail lives in Manjot's private build doc, not
+here.
+
 ## What is NOT done yet
 
-- M6/M7: bzImage header validation, then the actual Linux
-  hand-off. The Linux-boot bootloader stage is **designed, not
-  built.** See `linux-boot-design.md`. No Linux kernel has been
-  loaded by MxnOS, and no bzImage exists in this workspace yet.
-  Next step: build a tiny Linux kernel (`tinyconfig`) to get one.
+- M7: the actual Linux hand-off — copy the setup + kernel to
+  their load addresses, build the boot parameters and memory
+  map, set up the GDT, and jump via the 32-bit boot protocol.
+  The tiny Linux kernel now exists in this workspace and GRUB
+  loads it as a module; M6 parses its header, but nothing
+  jumps to it yet. See `linux-boot-design.md`.
 - Filesystem, multitasking: still not started.
 
 ## Interview one-liner
@@ -360,6 +382,8 @@ free list, so free() really frees and neighbouring free blocks
 merge back together, and the kernel proves its own heap with a
 self-test on every boot. M5 reads the Multiboot info GRUB hands
 over at boot, so the shell can list loaded modules and print the
-physical memory map. Next I am designing a bootloader stage so
-the same kernel can one day load a real Linux kernel and hand
-control to it — that is a design document so far, not built code."
+physical memory map. M6 reads the setup header of a real Linux
+kernel GRUB loaded as a module — magic, protocol, load address,
+compression — and reports it, without jumping anywhere yet.
+Next is M7: the actual hand-off, copying the kernel to its load
+address and jumping to it via the 32-bit boot protocol."

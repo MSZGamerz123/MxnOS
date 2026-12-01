@@ -1,5 +1,6 @@
-// MxnOS kernel — milestone M5: the shell, on a real allocator,
-// that can now ask GRUB what the machine looks like.
+// MxnOS kernel — milestone M6: the shell, on a real allocator,
+// that can now ask GRUB what the machine looks like — and read
+// the Linux kernel header GRUB loaded for us.
 //
 // M3 built the shell (help/about/clear/exit). M4 changed what is
 // underneath it: the runtime's bump allocator became a first-fit
@@ -7,12 +8,17 @@
 // M5 changed what the kernel knows: boot.s now saves GRUB's
 // Multiboot info (EBX) into the runtime, so the shell has two new
 // commands — modules (what GRUB loaded for us) and memmap (the
-// physical memory map). See krt.c for the parsing.
+// physical memory map). M6 adds bootinfo: it finds the bzImage
+// module GRUB loaded and parses its setup header — magic,
+// protocol, LOAD_HIGH, load address, compression — reporting
+// only. Nothing here jumps to Linux (that is M7). See bootload.c
+// for the parsing.
 //   help    — list the commands
 //   about   — what MxnOS is
 //   clear   — clear the screen
 //   modules — list the modules GRUB loaded
 //   memmap  — print the physical memory map
+//   bootinfo — parse the loaded Linux kernel header
 //   exit    — leave the shell (an empty line just asks again)
 // Anything else prints "Unknown command" and asks again.
 // The whole shell is KIRO — no C code decides what to print.
@@ -24,7 +30,7 @@
 // and blanking the buffer) needs a runtime call KIRO cannot express
 // yet — a later milestone, not hidden here.
 print "Hello, MxnOS"
-print "MxnOS v0.1 - kernel M5"
+print "MxnOS v0.1 - kernel M6"
 print "Type help for a list of commands."
 let line = input("MxnOS> ")
 while line != "exit" {
@@ -35,6 +41,7 @@ while line != "exit" {
         print "  clear   - clear the screen"
         print "  modules - list the modules GRUB loaded"
         print "  memmap  - print the physical memory map"
+        print "  bootinfo - parse the loaded Linux kernel header"
         print "  exit    - leave the shell"
     } else if line == "about" {
         print "MxnOS is an operating system written in KIRO,"
@@ -43,6 +50,7 @@ while line != "exit" {
         print "M3 is this shell."
         print "M4 is a real allocator: free() really frees."
         print "M5 reads the Multiboot info: modules and memmap."
+        print "M6 reads the bzImage header: bootinfo."
     } else if line == "clear" {
         let i = 0
         while i < 30 {
@@ -53,6 +61,8 @@ while line != "exit" {
         let _ = modules()
     } else if line == "memmap" {
         let _ = memmap()
+    } else if line == "bootinfo" {
+        let _ = bootinfo()
     } else if line == "" {
         print "Type help for a list of commands."
     } else {

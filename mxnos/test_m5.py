@@ -9,10 +9,11 @@ honestly say "no Multiboot info on host" — and the shell must
 still work around them.
 
 Part B (QEMU): build the ISO (which carries the 256-byte dummy
-module — see build.sh and grub.cfg), boot it, and type real
-commands through the monitor:
-  1. "modules" + Enter  (must list the dummy module: address,
-     size 256 bytes, string "dummy")
+module — see build.sh and grub.cfg — and, since M6, the bzImage
+module too), boot it, and type real commands through the monitor:
+  1. "modules" + Enter  (must list both modules: the dummy module
+     (address, size 256 bytes, string "dummy") and the bzImage
+     (795,136 bytes, string "bzImage"))
   2. "memmap" + Enter   (must print the map: at least one
      "available" region, and the low-memory region at 0x0)
   3. "exit" + Enter     (leaves the shell)
@@ -146,8 +147,9 @@ def run_qemu_part():
     for text, what in [
         ("Multiboot: magic OK", "GRUB hand-off reached the kernel"),
         ("M4 allocator self-test: 9/9 PASS", "allocator still 9/9"),
-        ("modules: 1 module(s)", "exactly one module loaded"),
+        ("modules: 2 module(s)", "two modules loaded (dummy + bzImage)"),
         ("(256 bytes) dummy", "dummy module: 256 bytes, string 'dummy'"),
+        ("(795136 bytes) bzImage", "bzImage module: 795136 bytes, string 'bzImage'"),
         ("mem: lower", "mem_lower/mem_upper printed"),
         ("type 1 (available)", "at least one available RAM region"),
         ("mem: 0x0000000000000000 - 0x000000000009fc00",
@@ -166,7 +168,7 @@ def run_qemu_part():
     else:
         print("OK: module start address is a real address")
     # modules before memmap before goodbye.
-    order = ["modules: 1 module(s)", "memmap:", "MxnOS says goodbye."]
+    order = ["modules: 2 module(s)", "memmap:", "MxnOS says goodbye."]
     positions = [log.find(t) for t in order]
     if all(p >= 0 for p in positions) and positions == sorted(positions):
         print("OK: commands ran in the typed order (modules, memmap, exit)")

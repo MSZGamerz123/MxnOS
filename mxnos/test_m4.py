@@ -5,7 +5,9 @@ Part A (host): compiles the REAL krt.c with -DKRT_HOST_TEST (only
 the hardware is stubbed: port I/O, VGA memory, serial port) and
 runs test_m4_host.c — the same krt_memtest() the kernel runs at
 boot, plus a 600-cycle random alloc/free stress loop that checks
-every block's bytes before freeing it.
+every block's bytes before freeing it. bootload.c (M6) is linked
+too, so krt_bootinfo_print — which calls it — resolves; the
+allocator test itself is unchanged.
 
 Part B (QEMU): boots mxnos.iso and checks the serial log for the
 allocator self-test lines boot.s runs before main() — the kernel
@@ -35,7 +37,8 @@ def run_host_part():
     print("== Part A: host test of the real krt.c ==")
     cc = subprocess.run(
         ["gcc", "-DKRT_HOST_TEST", "-fno-builtin", "-Wall",
-         "-O1", "-I.", "-o", HOST_BIN, "test_m4_host.c", "krt.c"],
+         "-O1", "-I.", "-o", HOST_BIN, "test_m4_host.c", "krt.c",
+         "bootload.c"],
         cwd=HERE, capture_output=True, text=True)
     if cc.returncode != 0:
         print("FAIL: host test did not compile")
@@ -129,7 +132,7 @@ def run_qemu_part():
         ("M4 allocator self-test: 9/9 PASS", "all 9 allocator checks passed"),
         ("M4 heap: 262144 bytes total", "heap size line present"),
         ("Hello, MxnOS", "boot hello line"),
-        ("MxnOS v0.1 - kernel M5", "M5 version line"),
+        ("MxnOS v0.1 - kernel M6", "M6 version line"),
         ("Commands:", "help listed the commands"),
         ("MxnOS says goodbye.", "exit left the shell"),
     ]
