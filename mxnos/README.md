@@ -24,6 +24,8 @@ and the memory comes back.
 | `test_m3.py` | The M3 shell proof: boots the ISO and types real commands through the QEMU monitor. |
 | `test_m4.py` | The M4 allocator proof: host test of the real `krt.c` + QEMU boot checking the kernel's own self-test lines and the shell on top of it. |
 | `test_m4_host.c` | Host harness for M4: runs `krt_memtest()` plus a 600-cycle random alloc/free stress loop. |
+| `m4b-test.kiro` | The M4b proof program: hex literals, `int()`, `peek`/`poke` — runs in the interpreter, compiled on the host, and as a QEMU kernel. |
+| `test_m4b.py` | The M4b proof: interpreter + compiled + QEMU, restores the shell kernel, then runs the M3/M4 regression. |
 | `linux-boot-design.md` | DESIGN ONLY: how a bootloader stage in KIRO could one day load a real Linux kernel (bzImage) and hand control to it. Nothing in it is built yet. |
 | `mxnos.iso` | The bootable image (built, not source). |
 | `shot.png` | Screenshot of the boot from the latest `./build.sh` run. |
@@ -71,17 +73,14 @@ The smallest honest fix is a **freestanding runtime** (`krt.c`):
     character there makes it appear on screen), and also to serial
     port COM1 (`0x3F8`, port I/O) so the boot can be checked from a
     log file too.
-  - `malloc` / `calloc` / `realloc` — since M4, a **first-fit
-    free-list allocator**: one fixed 256 KB heap, chopped into
-    blocks, each with a 16-byte header (size, next-free pointer,
-    magic number, free flag). `malloc()` takes the first free block
-    big enough and splits it if there is enough left over; `free()`
-    marks the block free and glues it to any free neighbour, so the
-    heap does not fill with crumbs; a double free or a wild pointer
-    is caught by the magic number and ignored with a warning
-    instead of corrupting the list. Before M4 this was a bump
-    allocator and `free()` did nothing. The heap is still fixed
-    at 256 KB, and running out still halts with an error.
+  - `malloc` / `calloc` / `realloc` — since M4, a first-fit
+    free-list allocator (256 KB heap, 16-byte block headers):
+    `free()` really frees, blocks split and coalesce, and a magic
+    number catches double frees and wild pointers. Before M4 this
+    was a bump allocator and `free()` did nothing. The heap is
+    still fixed at 256 KB, and running out still halts.
+  - `krt_peek` / `krt_poke` (M4b) — one raw byte at an exact
+    address, for KIRO's `peek()` / `poke()` builtins.
   - `strlen`, `strcpy`, `strcat`, `strcmp`, `memcpy`, `memset`,
     `strdup` — small hand-written versions.
   - `trunc`, `fabs`, `strtod` — small hand-written versions.
@@ -295,108 +294,35 @@ the M3 program's host output is byte-identical to the
 interpreter's, and `v03.kiro` still produces the same
 results compiled as interpreted.
 
-## M4: a real allocator — free() really frees
+## M4: a real allocator — free() really frees (verified 2 Dec 2026)
 
-M1–M3 ran on a bump allocator: `malloc()` handed out slices of a
-256 KB heap one after another, and `free()` did nothing. Every
-string the shell built (every command line, every `print` that
-concatenated text) leaked its memory forever. For a shell that runs
-for minutes that is fine; for anything that runs longer — and for a
-bootloader that must build big structures and throw them away — it
-is not. M4 replaces it.
+M4 replaced the bump allocator with a first-fit free-list allocator
+in `krt.c`: `free()` really frees, blocks split and coalesce, and a
+magic number in each block header catches double frees and wild
+pointers. The kernel proves its own heap on every boot
+(`boot.s` calls `krt_memtest()` before `main()`): 9/9 checks pass
+on host and in QEMU, plus a 600-cycle stress loop. Verified:
+`./build.sh`, `./test_m3.py` and `./test_m4.py` all exit 0.
+Limits, honestly: the heap is still one fixed 256 KB and running
+out still halts the kernel; there is no byte-buffer type or `mem`
+command yet. Full detail lives in Manjot's private build doc, not
+here.
 
-**The design, in plain words.** The heap is still one fixed 256 KB
-stretch of memory. It is chopped into blocks. Every block has a
-small header in front of it (16 bytes) that says: how big the block
-is, whether it is free, and where the next free block is. `malloc()`
-walks the list of free blocks and takes the *first* one big enough
-("first-fit"); if the block is much bigger than asked for, it is
-split in two and the leftover stays free. `free()` marks its block
-free again, then glues it to any free neighbour on either side
-("coalescing"), so the heap does not fill up with useless crumbs.
-A bad pointer (a wrong address, or the same block freed twice) is
-caught by a magic number in the header and ignored with a warning,
-instead of corrupting the list.
+## M4b: low-level builtins — hex, int(), peek/poke (verified 2 Dec 2026)
 
-**How it is proven.** The kernel proves its own heap on every boot:
-`boot.s` calls `krt_memtest()` before `main()`, and the same nine
-checks also run on the host against the exact same `krt.c`
-(`test_m4.py`, host part). The checks: allocate + write/read,
-free-then-reallocate the same block, reuse of a freed middle hole,
-coalescing of two freed neighbours into one big block, double-free
-safety, reuse of fragmented holes, `realloc` keeping its data,
-`calloc` returning zeroes, and the heap returning to baseline after
-everything is freed. The host run adds a 600-cycle random
-alloc/free stress loop that checks every block's bytes before
-freeing it. `test_m4.py` (QEMU part) then boots the ISO and
-checks the self-test lines in the serial log, and types `help` and
-`exit` to prove the shell still works on top of the new allocator.
-
-## Verified — M4 works
-
-Built and booted 2026-12-02 (`./build.sh`, exit 0, then
-`./test_m3.py`, exit 0, then `./test_m4.py`, exit 0). The QEMU
-serial log from the build reads:
-
-```
-M4 allocator self-test:
-  PASS malloc + write/read 32 bytes
-  PASS free reuses the same block
-  PASS freed middle block reused
-  PASS neighbours coalesce into one block
-Warning: double free ignored
-  PASS double free ignored safely
-  PASS fragmented holes reused
-  PASS realloc keeps data
-  PASS calloc returns zeroes
-  PASS heap back to baseline after test
-M4 allocator self-test: 9/9 PASS
-M4 heap: 262144 bytes total, 262128 free
-Hello, MxnOS
-MxnOS v0.1 - kernel M4
-```
-
-(The `Warning: double free ignored` line is the deliberate test
-doing a double free on purpose — the warning *is* the safety check
-working. The heap line says 262128 free because one 16-byte block
-header is always in use.) The host run of the same code prints the
-same 9/9, plus `PASS stress: heap back to baseline after 600
-cycles` and `PASS stress: 200 KB still fits after churn`.
-`test_m3.py` still passes all 10 shell checks unchanged — the
-shell's strings and lists all go through `malloc`/`free` now, so
-the shell session itself is a live workout for the allocator.
-
-Two real problems were found while building M4, both in the *test*,
-not the allocator — and both are worth knowing about:
-
-1. **My fragmentation test leaked on purpose-built blocks.**
-   It overwrote two still-live pointers with new allocations, then
-   freed the new blocks twice. The allocator correctly warned
-   about the double frees and reported the leak; the test was
-   rewritten to keep the new blocks in a separate array.
-2. **A phantom 4 KB "leak" on the host.** The host test's first
-   print went through the C library's `putchar`, which silently
-   mallocs a 4 KB stdout buffer — inside *our* heap, since the
-   test links our `malloc`. The allocator was innocent; the host
-   output now uses the `write` system call directly, and the
-   self-test measures a baseline (whatever is in use before the
-   test) instead of assuming zero.
-
-**What M4 does NOT do yet (honest):** the heap is still one
-fixed 256 KB — it cannot grow, and running out still halts the
-kernel instead of returning NULL. There is no byte-buffer type the
-shell can use yet (KIRO has no way to hold bytes — that needs
-compiler builtins, which is M4b work), and no `mem` shell command
-to ask the kernel how much memory is free (`krt_mem_free()` exists
-in C, KIRO just cannot call it yet). The shell's `clear` is still
-30 blank lines, not a real clear. None of that is hidden here.
+M4b gave KIRO the smallest low-level tools it needs to inspect
+real memory: hex literals (`0xFF`), `int()` (drop the fraction),
+`peek(addr)` (one byte as a number) and `poke(addr, byte)`.
+In the kernel they touch real memory through `krt.c`; on the host
+and in the interpreter they use a 64 KB scratch RAM, so the same
+program runs safely everywhere. Verified: `m4b-test.kiro` runs in
+the interpreter, as a compiled host binary, and as a QEMU kernel
+— where it reads the kernel's own Multiboot magic bytes
+(`02 B0 AD 1B`) at `0x100000`. Proof: `./test_m4b.py` exit 0.
+Full detail lives in Manjot's private build doc, not here.
 
 ## What is NOT done yet
 
-- M4b: the smallest KIRO low-level builtins (integer values,
-  `peek`/`poke`-style byte access) or a deliberate decision that
-  byte work stays in C shims — needed before KIRO can even inspect
-  a setup header.
 - M5: Multiboot-info parsing — pass EBX into the kernel, list
   modules and the memory map (`modules`, `memmap` shell commands).
 - M6/M7: bzImage header validation, then the actual Linux

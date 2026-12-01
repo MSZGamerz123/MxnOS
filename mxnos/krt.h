@@ -34,6 +34,10 @@ size_t krt_mem_free(void);   /* payload bytes in free blocks */
 void krt_mem_dump(void);     /* print every heap block (debug/demo) */
 int krt_memtest(void);       /* M4 self-test; returns failed checks */
 
+/* ---- low-level memory (M4b): one raw byte at an address ---- */
+unsigned char krt_peek(unsigned int addr);
+void krt_poke(unsigned int addr, unsigned char v);
+
 /* ---- strings ---- */
 size_t strlen(const char *s);
 char *strcpy(char *d, const char *s);

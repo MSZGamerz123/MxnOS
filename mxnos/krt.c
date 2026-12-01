@@ -379,6 +379,29 @@ size_t krt_mem_free(void) {
     return free_bytes;
 }
 
+/* ------------------------------------------------------------------ */
+/* M4b — peek/poke: one raw byte at an exact address.                 */
+/*                                                                    */
+/* KIRO cannot say "read the byte at address X" — that is the whole   */
+/* point of these two functions. peek() reads one byte from any       */
+/* 32-bit address and gives it back as a number 0–255; poke()        */
+/* writes one byte there. They are how the shell (and later the       */
+/* bootloader) will inspect real structures: the Multiboot header     */
+/* at the start of our own kernel image, a bzImage setup header,     */
+/* the VGA text buffer. `volatile` stops the compiler from            */
+/* optimising the access away — the byte really is read/written.      */
+/* There is no safety net: poke can overwrite the kernel itself if    */
+/* given a wrong address. That is the nature of the tool, and the     */
+/* test program only pokes free RAM above the kernel image.           */
+/* ------------------------------------------------------------------ */
+unsigned char krt_peek(unsigned int addr) {
+    return *(volatile unsigned char *)addr;
+}
+
+void krt_poke(unsigned int addr, unsigned char v) {
+    *(volatile unsigned char *)addr = v;
+}
+
 /* Print every heap block (offset, size, free/in-use) — for debugging
    and for showing the allocator's work in a demo or interview. */
 void krt_mem_dump(void) {

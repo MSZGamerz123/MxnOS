@@ -1,14 +1,21 @@
 #!/bin/bash
 # build.sh — build the MxnOS M4 kernel and boot it in QEMU.
 #
+# Usage: ./build.sh [program.kiro]   (default: kernel.kiro — the shell)
+# A test program (e.g. m4b-test.kiro) can be built as the kernel the
+# same way: it boots, prints, and halts. The workspace is left with
+# whichever program was built last — test scripts rebuild kernel.kiro
+# when they are done.
+#
 # What it does, step by step:
-#   1. Compiles kernel.kiro with OUR OWN KIRO compiler -> kernel.c
+#   1. Compiles <program>.kiro with OUR OWN KIRO compiler -> kernel.c
 #      (and a normal Linux binary, kernel.host, just to check the
 #      KIRO program itself is correct before it becomes a kernel).
 #   1b. Runs kernel.host with M3 shell commands on stdin ("help",
 #       "about", "bogus", an empty line, "clear", "exit") — the same
 #       lines the QEMU shell test types, so the host and the kernel
-#       agree.
+#       agree. (For a test program that never reads input, the piped
+#       lines are simply ignored.)
 #   2. Compiles kernel.c freestanding (-ffreestanding -nostdlib):
 #      no operating system underneath, so the compiler's libc calls
 #      are answered by krt.c in this directory (see README.md).
@@ -21,14 +28,15 @@
 # test_m3.py — run it after this script. (test_m2.py is the retired
 # M2 echo-loop proof; M3 replaced the echo loop with the shell.)
 #
-# Usage: ./build.sh
+# Usage: ./build.sh [program.kiro]
 # Needs: python3, gcc (with -m32), grub-mkrescue, xorriso, qemu-system-i386.
 
 set -e
 cd "$(dirname "$0")"
+PROG="${1:-kernel.kiro}"
 
-echo "== 1. KIRO -> C (our own compiler) =="
-python3 ../compiler.py kernel.kiro -o kernel.host
+echo "== 1. KIRO -> C (our own compiler): $PROG =="
+python3 ../compiler.py "$PROG" -o kernel.host
 
 echo "== 1b. Host check: the KIRO program on its own =="
 printf 'help\nabout\nbogus\n\nclear\nexit\n' | ./kernel.host
