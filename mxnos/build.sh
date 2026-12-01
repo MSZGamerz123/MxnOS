@@ -1,13 +1,14 @@
 #!/bin/bash
-# build.sh — build the MxnOS M2 kernel and boot it in QEMU.
+# build.sh — build the MxnOS M3 kernel and boot it in QEMU.
 #
 # What it does, step by step:
 #   1. Compiles kernel.kiro with OUR OWN KIRO compiler -> kernel.c
 #      (and a normal Linux binary, kernel.host, just to check the
 #      KIRO program itself is correct before it becomes a kernel).
-#   1b. Runs kernel.host with three typed lines on stdin ("manjot",
-#       "hello", then an empty line to stop) — the same lines the
-#       QEMU keyboard test types, so the host and the kernel agree.
+#   1b. Runs kernel.host with M3 shell commands on stdin ("help",
+#       "about", "bogus", an empty line, "clear", "exit") — the same
+#       lines the QEMU shell test types, so the host and the kernel
+#       agree.
 #   2. Compiles kernel.c freestanding (-ffreestanding -nostdlib):
 #      no operating system underneath, so the compiler's libc calls
 #      are answered by krt.c in this directory (see README.md).
@@ -16,8 +17,9 @@
 #   5. Boots the ISO in QEMU, saves the serial log, and takes a
 #      screenshot of the virtual screen as proof.
 #
-# The full keyboard proof (real keystrokes injected into QEMU) is
-# test_m2.py — run it after this script.
+# The full shell proof (real keystrokes injected into QEMU) is
+# test_m3.py — run it after this script. (test_m2.py is the retired
+# M2 echo-loop proof; M3 replaced the echo loop with the shell.)
 #
 # Usage: ./build.sh
 # Needs: python3, gcc (with -m32), grub-mkrescue, xorriso, qemu-system-i386.
@@ -29,7 +31,7 @@ echo "== 1. KIRO -> C (our own compiler) =="
 python3 ../compiler.py kernel.kiro -o kernel.host
 
 echo "== 1b. Host check: the KIRO program on its own =="
-printf 'manjot\nhello\n\n' | ./kernel.host
+printf 'help\nabout\nbogus\n\nclear\nexit\n' | ./kernel.host
 
 echo "== 2. Freestanding compile (no OS underneath) =="
 gcc -m32 -ffreestanding -nostdlib -fno-builtin -fno-stack-protector \
@@ -79,4 +81,4 @@ elif python3 -c "import PIL" 2>/dev/null; then
     python3 -c "from PIL import Image; Image.open('shot.ppm').save('shot.png')" \
         && echo "OK: screenshot also as shot.png"
 fi
-echo "M2 BUILD OK — MxnOS booted and said hello. Run ./test_m2.py for the keyboard proof."
+echo "M3 BUILD OK — MxnOS booted and said hello. Run ./test_m3.py for the shell proof."

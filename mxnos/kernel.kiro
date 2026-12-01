@@ -1,21 +1,47 @@
-// MxnOS kernel — milestone M2: keyboard input.
+// MxnOS kernel — milestone M3: a real shell.
 //
-// print writes to the screen through the freestanding shim in krt.c:
-// the KIRO compiler turns print into printf, and our printf writes
-// each character to the VGA text buffer (0xB8000) — and to the serial
-// port too, so the boot can be checked from a log as well.
+// M2 only echoed lines back. M3 understands commands:
+//   help  — list the commands
+//   about — what MxnOS is
+//   clear — clear the screen
+//   exit  — leave the shell (an empty line just asks again)
+// Anything else prints "Unknown command" and asks again.
+// The whole shell is KIRO — no C code decides what to print.
 //
-// NEW in M2: input() really reads the keyboard. krt.c now has a PS/2
-// keyboard driver: it polls port 0x60 for a key press, turns the
-// scancode into a letter, and echoes it on the screen as you type.
-// The loop below reads a line, prints it back, and keeps going until
-// you press Enter on an empty line. See README.md for the full story.
+// clear is honest about what it is: KIRO has no screen-clear
+// primitive, so it prints 30 blank lines. The VGA driver scrolls
+// the screen up as lines arrive, so the old text scrolls away and
+// the screen looks empty. A real clear (resetting the VGA cursor
+// and blanking the buffer) needs a runtime call KIRO cannot express
+// yet — that is M4/M5 work, not hidden here.
 print "Hello, MxnOS"
-print "MxnOS v0.1 - kernel M2"
-print "Type something and press Enter. An empty line stops."
+print "MxnOS v0.1 - kernel M3"
+print "Type help for a list of commands."
 let line = input("MxnOS> ")
-while line != "" {
-    print "You typed: " + line
+while line != "exit" {
+    if line == "help" {
+        print "Commands:"
+        print "  help  - show this list"
+        print "  about - what MxnOS is"
+        print "  clear - clear the screen"
+        print "  exit  - leave the shell"
+    } else if line == "about" {
+        print "MxnOS is an operating system written in KIRO,"
+        print "Manjot's own programming language."
+        print "M1 said hello. M2 read the keyboard."
+        print "M3 is this shell."
+    } else if line == "clear" {
+        let i = 0
+        while i < 30 {
+            print ""
+            let i = i + 1
+        }
+    } else if line == "" {
+        print "Type help for a list of commands."
+    } else {
+        print "Unknown command: " + line
+        print "Type help for a list of commands."
+    }
     let line = input("MxnOS> ")
 }
 print "MxnOS says goodbye."

@@ -1,34 +1,39 @@
-# MxnOS — milestones M1–M2: "Hello, MxnOS" + keyboard input
+# MxnOS — milestones M1–M3: "Hello, MxnOS" + keyboard input + shell
 
 MxnOS is an operating system written in KIRO, Manjot's own programming
 language. M1 is the first proof that it works: the kernel boots in
 QEMU and prints `Hello, MxnOS` on the virtual screen. M2 adds a real
 keyboard: what you type appears on screen, and KIRO's `input()` reads
-it for real.
+it for real. M3 adds a shell: the kernel understands commands
+(`help`, `about`, `clear`, `exit`) instead of just echoing lines.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `kernel.kiro` | The kernel itself, written in KIRO. M2: prints hello, then loops — reads a line with `input()`, prints it back, stops on an empty line. |
+| `kernel.kiro` | The kernel itself, written in KIRO. M3: a shell — `help`, `about`, `clear`, `exit`; unknown commands get an answer; an empty line just asks again. |
 | `boot.s` | ~40 lines of assembly: Multiboot header, stack setup, calls `main`. |
 | `linker.ld` | Puts the kernel at 1 MB, Multiboot header first. |
 | `grub.cfg` | GRUB menu: one entry, loads the kernel. |
 | `krt.c` / `krt.h` | The freestanding runtime (see below). M2: PS/2 keyboard driver + real `fgets()`. |
 | `stdio.h`, `stdlib.h`, `string.h`, `math.h` | Shim headers — ours, not the computer's. |
 | `build.sh` | Builds everything and boots it in QEMU. |
-| `test_m2.py` | The M2 keyboard proof: boots the ISO and types real keys through the QEMU monitor. |
+| `test_m2.py` | The M2 keyboard proof (retired: M3 replaced the echo loop with the shell, so its checks no longer apply). |
+| `test_m3.py` | The M3 shell proof: boots the ISO and types real commands through the QEMU monitor. |
+| `linux-boot-design.md` | DESIGN ONLY: how a bootloader stage in KIRO could one day load a real Linux kernel (bzImage) and hand control to it. Nothing in it is built yet. |
 | `mxnos.iso` | The bootable image (built, not source). |
 | `shot.png` | Screenshot of the boot from the latest `./build.sh` run. |
 | `serial.log` | The boot from the latest `./build.sh` run, from the serial port. |
 | `m2-shot.png` | Screenshot after typing in M2 (proof). |
 | `m2-serial.log` | The typed lines, from the serial port (proof). |
+| `m3-shot.png` | Screenshot of the M3 shell (proof). |
+| `m3-serial.log` | The shell session, from the serial port (proof). |
 
 ## Build and run
 
 ```bash
 ./build.sh      # build + boot + hello check (exit 0)
-./test_m2.py    # the keyboard proof: real keys typed into QEMU
+./test_m3.py    # the shell proof: real commands typed into QEMU
 ```
 
 That is the whole thing: KIRO → C → kernel → ISO → QEMU. It needs
@@ -191,11 +196,108 @@ screen. The compiler was re-verified after M2 with no changes to it:
 byte-identical interpreter vs compiled, and factorial(10) is still
 3628800 both ways.
 
+## M3: the shell — the kernel understands commands
+
+`kernel.kiro` is now a loop that reads a line and *decides* what
+to do with it, instead of echoing it back:
+
+- `help` — prints the command list.
+- `about` — prints what MxnOS is (M1 hello, M2 keyboard, M3 shell).
+- `clear` — prints 30 blank lines. That is honest about what it
+  is: KIRO has no screen-clear primitive, so the VGA driver
+  scrolls the old text away as blank lines arrive. A real clear
+  (resetting the VGA cursor and blanking the buffer) needs a
+  runtime call KIRO cannot express yet — that is later work, not
+  hidden here.
+- `exit` — leaves the shell; the kernel prints
+  `MxnOS says goodbye.` and halts.
+- Anything else — `Unknown command: <what you typed>` and a
+  reminder to type `help`.
+- An empty line just asks again (in M2 it stopped the loop).
+
+The compiler did **not** change for M3: `if` / `else if`,
+string `==`, `while` and `input()` already existed. Only
+`kernel.kiro` changed, plus the tests. The host check in
+`build.sh` now feeds the same commands (`help`, `about`,
+`bogus`, empty line, `clear`, `exit`) to the compiled host
+binary, so host and kernel agree.
+
+## Verified — M3 works
+
+Built and booted 2026-12-01 (`./build.sh`, exit 0, then
+`./test_m3.py`, exit 0). The test typed real commands through
+the QEMU monitor: `help`, `about`, `bogus`, Enter on an empty
+line, `clear`, `exit`. The serial log (`m3-serial.log`) reads:
+
+```
+Hello, MxnOS
+MxnOS v0.1 - kernel M3
+Type help for a list of commands.
+MxnOS> help
+Commands:
+  help  - show this list
+  about - what MxnOS is
+  clear - clear the screen
+  exit  - leave the shell
+MxnOS> about
+MxnOS is an operating system written in KIRO,
+Manjot's own programming language.
+M1 said hello. M2 read the keyboard.
+M3 is this shell.
+MxnOS> bogus
+Unknown command: bogus
+Type help for a list of commands.
+MxnOS>
+Type help for a list of commands.
+MxnOS> clear
+                          (30 blank lines)
+MxnOS> exit
+MxnOS says goodbye.
+```
+
+All 10 checks in `test_m3.py` passed: boot hello, M3 version
+line, help text, about text, unknown-command handling, exit,
+commands in the typed order, the long run of blank lines from
+`clear`, and no leftover `You typed:` from M2. The screenshot
+(`m3-shot.png`) shows the same shell session on the virtual
+screen. (Its top lines also show leftover SeaBIOS boot text:
+the kernel writes over the VGA buffer without clearing it on
+entry, so short lines leave fragments of what was there
+before. Cosmetic — the serial log is the clean proof.)
+
+One real problem was found and fixed while building M3, and
+it was **not** in the kernel: this machine had lost the
+32-bit/QEMU toolchain since 2026-11-28 (`qemu-system-i386`,
+`grub-mkrescue`, `xorriso` and the 32-bit gcc libraries were
+all gone). The first M3 build compiled fine but the serial
+log was empty — SeaBIOS said `Could not read from CDROM
+(code 0004)` because the ISO GRUB built had no El Torito
+boot image. Fix: reinstall the toolchain
+(`qemu-system-x86`, `grub-common`, `grub-pc-bin`,
+`xorriso`, `gcc-multilib`). `grub-pc-bin` is the piece that
+provides the BIOS boot image; without it `grub-mkrescue`
+silently makes an unbootable ISO. After that, the same
+`build.sh` passed unchanged.
+
+The compiler was re-verified after M3 with no changes to it:
+the M3 program's host output is byte-identical to the
+interpreter's, and `v03.kiro` still produces the same
+results compiled as interpreted.
+
 ## What is NOT done yet
 
-- M3: shell (`help`, `about`, `clear`).
-- M4: real memory management (malloc/free).
+- M4: real memory management (malloc/free — the bump
+  allocator's `free()` does nothing today).
 - M5: filesystem, multitasking.
+- The Linux-boot bootloader stage: **designed, not built.**
+  See `linux-boot-design.md` — it is a bootloader stage
+  (KIRO drives it, a C shim does the byte-level work) that
+  would load a real Linux bzImage GRUB hands us as a
+  Multiboot module and jump to it via the 32-bit boot
+  protocol. It needs M4 first, then Multiboot-info parsing
+  (M5), header validation (M6) and only then the hand-off
+  (M7). No Linux kernel has been loaded by MxnOS, and no
+  bzImage exists in this workspace yet.
 
 ## Interview one-liner
 
@@ -205,4 +307,7 @@ kernel, the kernel talks to hardware directly — VGA memory for the
 screen, port 0x60 for the keyboard — and runs a shell on top. For the
 kernel I wrote a small freestanding runtime that gives the compiled
 KIRO code its printf and malloc on bare metal, with no operating
-system underneath."
+system underneath. The shell understands help, about, clear and
+exit. Next I am designing a bootloader stage so the same kernel can
+one day load a real Linux kernel and hand control to it — that is a
+design document so far, not built code."
