@@ -1,4 +1,4 @@
-# MxnOS — milestones M1–M3: "Hello, MxnOS" + keyboard input + shell
+# MxnOS — milestones M1–M4: "Hello, MxnOS" + keyboard + shell + real allocator
 
 MxnOS is an operating system written in KIRO, Manjot's own programming
 language. M1 is the first proof that it works: the kernel boots in
@@ -6,6 +6,8 @@ QEMU and prints `Hello, MxnOS` on the virtual screen. M2 adds a real
 keyboard: what you type appears on screen, and KIRO's `input()` reads
 it for real. M3 adds a shell: the kernel understands commands
 (`help`, `about`, `clear`, `exit`) instead of just echoing lines.
+M4 gives the kernel a real memory allocator: `free()` really frees,
+and the memory comes back.
 
 ## Files
 
@@ -15,11 +17,13 @@ it for real. M3 adds a shell: the kernel understands commands
 | `boot.s` | ~40 lines of assembly: Multiboot header, stack setup, calls `main`. |
 | `linker.ld` | Puts the kernel at 1 MB, Multiboot header first. |
 | `grub.cfg` | GRUB menu: one entry, loads the kernel. |
-| `krt.c` / `krt.h` | The freestanding runtime (see below). M2: PS/2 keyboard driver + real `fgets()`. |
+| `krt.c` / `krt.h` | The freestanding runtime (see below). M2: PS/2 keyboard driver + real `fgets()`. M4: first-fit free-list allocator — `free()` really frees, blocks split and coalesce; `krt_memtest()` proves it at boot; `krt_mem_free()` / `krt_mem_used()` / `krt_mem_dump()` report on the heap. |
 | `stdio.h`, `stdlib.h`, `string.h`, `math.h` | Shim headers — ours, not the computer's. |
 | `build.sh` | Builds everything and boots it in QEMU. |
 | `test_m2.py` | The M2 keyboard proof (retired: M3 replaced the echo loop with the shell, so its checks no longer apply). |
 | `test_m3.py` | The M3 shell proof: boots the ISO and types real commands through the QEMU monitor. |
+| `test_m4.py` | The M4 allocator proof: host test of the real `krt.c` + QEMU boot checking the kernel's own self-test lines and the shell on top of it. |
+| `test_m4_host.c` | Host harness for M4: runs `krt_memtest()` plus a 600-cycle random alloc/free stress loop. |
 | `linux-boot-design.md` | DESIGN ONLY: how a bootloader stage in KIRO could one day load a real Linux kernel (bzImage) and hand control to it. Nothing in it is built yet. |
 | `mxnos.iso` | The bootable image (built, not source). |
 | `shot.png` | Screenshot of the boot from the latest `./build.sh` run. |
@@ -67,10 +71,17 @@ The smallest honest fix is a **freestanding runtime** (`krt.c`):
     character there makes it appear on screen), and also to serial
     port COM1 (`0x3F8`, port I/O) so the boot can be checked from a
     log file too.
-  - `malloc` / `calloc` / `realloc` — a **bump allocator**: one fixed
-    256 KB heap, handed out slice by slice. `free()` does nothing;
-    memory is never given back. That is fine for M1 (two short
-    prints); M4 builds a real allocator.
+  - `malloc` / `calloc` / `realloc` — since M4, a **first-fit
+    free-list allocator**: one fixed 256 KB heap, chopped into
+    blocks, each with a 16-byte header (size, next-free pointer,
+    magic number, free flag). `malloc()` takes the first free block
+    big enough and splits it if there is enough left over; `free()`
+    marks the block free and glues it to any free neighbour, so the
+    heap does not fill with crumbs; a double free or a wild pointer
+    is caught by the magic number and ignored with a warning
+    instead of corrupting the list. Before M4 this was a bump
+    allocator and `free()` did nothing. The heap is still fixed
+    at 256 KB, and running out still halts with an error.
   - `strlen`, `strcpy`, `strcat`, `strcmp`, `memcpy`, `memset`,
     `strdup` — small hand-written versions.
   - `trunc`, `fabs`, `strtod` — small hand-written versions.
@@ -284,20 +295,115 @@ the M3 program's host output is byte-identical to the
 interpreter's, and `v03.kiro` still produces the same
 results compiled as interpreted.
 
+## M4: a real allocator — free() really frees
+
+M1–M3 ran on a bump allocator: `malloc()` handed out slices of a
+256 KB heap one after another, and `free()` did nothing. Every
+string the shell built (every command line, every `print` that
+concatenated text) leaked its memory forever. For a shell that runs
+for minutes that is fine; for anything that runs longer — and for a
+bootloader that must build big structures and throw them away — it
+is not. M4 replaces it.
+
+**The design, in plain words.** The heap is still one fixed 256 KB
+stretch of memory. It is chopped into blocks. Every block has a
+small header in front of it (16 bytes) that says: how big the block
+is, whether it is free, and where the next free block is. `malloc()`
+walks the list of free blocks and takes the *first* one big enough
+("first-fit"); if the block is much bigger than asked for, it is
+split in two and the leftover stays free. `free()` marks its block
+free again, then glues it to any free neighbour on either side
+("coalescing"), so the heap does not fill up with useless crumbs.
+A bad pointer (a wrong address, or the same block freed twice) is
+caught by a magic number in the header and ignored with a warning,
+instead of corrupting the list.
+
+**How it is proven.** The kernel proves its own heap on every boot:
+`boot.s` calls `krt_memtest()` before `main()`, and the same nine
+checks also run on the host against the exact same `krt.c`
+(`test_m4.py`, host part). The checks: allocate + write/read,
+free-then-reallocate the same block, reuse of a freed middle hole,
+coalescing of two freed neighbours into one big block, double-free
+safety, reuse of fragmented holes, `realloc` keeping its data,
+`calloc` returning zeroes, and the heap returning to baseline after
+everything is freed. The host run adds a 600-cycle random
+alloc/free stress loop that checks every block's bytes before
+freeing it. `test_m4.py` (QEMU part) then boots the ISO and
+checks the self-test lines in the serial log, and types `help` and
+`exit` to prove the shell still works on top of the new allocator.
+
+## Verified — M4 works
+
+Built and booted 2026-12-02 (`./build.sh`, exit 0, then
+`./test_m3.py`, exit 0, then `./test_m4.py`, exit 0). The QEMU
+serial log from the build reads:
+
+```
+M4 allocator self-test:
+  PASS malloc + write/read 32 bytes
+  PASS free reuses the same block
+  PASS freed middle block reused
+  PASS neighbours coalesce into one block
+Warning: double free ignored
+  PASS double free ignored safely
+  PASS fragmented holes reused
+  PASS realloc keeps data
+  PASS calloc returns zeroes
+  PASS heap back to baseline after test
+M4 allocator self-test: 9/9 PASS
+M4 heap: 262144 bytes total, 262128 free
+Hello, MxnOS
+MxnOS v0.1 - kernel M4
+```
+
+(The `Warning: double free ignored` line is the deliberate test
+doing a double free on purpose — the warning *is* the safety check
+working. The heap line says 262128 free because one 16-byte block
+header is always in use.) The host run of the same code prints the
+same 9/9, plus `PASS stress: heap back to baseline after 600
+cycles` and `PASS stress: 200 KB still fits after churn`.
+`test_m3.py` still passes all 10 shell checks unchanged — the
+shell's strings and lists all go through `malloc`/`free` now, so
+the shell session itself is a live workout for the allocator.
+
+Two real problems were found while building M4, both in the *test*,
+not the allocator — and both are worth knowing about:
+
+1. **My fragmentation test leaked on purpose-built blocks.**
+   It overwrote two still-live pointers with new allocations, then
+   freed the new blocks twice. The allocator correctly warned
+   about the double frees and reported the leak; the test was
+   rewritten to keep the new blocks in a separate array.
+2. **A phantom 4 KB "leak" on the host.** The host test's first
+   print went through the C library's `putchar`, which silently
+   mallocs a 4 KB stdout buffer — inside *our* heap, since the
+   test links our `malloc`. The allocator was innocent; the host
+   output now uses the `write` system call directly, and the
+   self-test measures a baseline (whatever is in use before the
+   test) instead of assuming zero.
+
+**What M4 does NOT do yet (honest):** the heap is still one
+fixed 256 KB — it cannot grow, and running out still halts the
+kernel instead of returning NULL. There is no byte-buffer type the
+shell can use yet (KIRO has no way to hold bytes — that needs
+compiler builtins, which is M4b work), and no `mem` shell command
+to ask the kernel how much memory is free (`krt_mem_free()` exists
+in C, KIRO just cannot call it yet). The shell's `clear` is still
+30 blank lines, not a real clear. None of that is hidden here.
+
 ## What is NOT done yet
 
-- M4: real memory management (malloc/free — the bump
-  allocator's `free()` does nothing today).
-- M5: filesystem, multitasking.
-- The Linux-boot bootloader stage: **designed, not built.**
-  See `linux-boot-design.md` — it is a bootloader stage
-  (KIRO drives it, a C shim does the byte-level work) that
-  would load a real Linux bzImage GRUB hands us as a
-  Multiboot module and jump to it via the 32-bit boot
-  protocol. It needs M4 first, then Multiboot-info parsing
-  (M5), header validation (M6) and only then the hand-off
-  (M7). No Linux kernel has been loaded by MxnOS, and no
-  bzImage exists in this workspace yet.
+- M4b: the smallest KIRO low-level builtins (integer values,
+  `peek`/`poke`-style byte access) or a deliberate decision that
+  byte work stays in C shims — needed before KIRO can even inspect
+  a setup header.
+- M5: Multiboot-info parsing — pass EBX into the kernel, list
+  modules and the memory map (`modules`, `memmap` shell commands).
+- M6/M7: bzImage header validation, then the actual Linux
+  hand-off. The Linux-boot bootloader stage is **designed, not
+  built.** See `linux-boot-design.md`. No Linux kernel has been
+  loaded by MxnOS, and no bzImage exists in this workspace yet.
+- Filesystem, multitasking: still not started.
 
 ## Interview one-liner
 
@@ -308,6 +414,9 @@ screen, port 0x60 for the keyboard — and runs a shell on top. For the
 kernel I wrote a small freestanding runtime that gives the compiled
 KIRO code its printf and malloc on bare metal, with no operating
 system underneath. The shell understands help, about, clear and
-exit. Next I am designing a bootloader stage so the same kernel can
-one day load a real Linux kernel and hand control to it — that is a
-design document so far, not built code."
+exit. M4 replaced the bump allocator with a real one — a first-fit
+free list, so free() really frees and neighbouring free blocks
+merge back together, and the kernel proves its own heap with a
+self-test on every boot. Next I am designing a bootloader stage so
+the same kernel can one day load a real Linux kernel and hand
+control to it — that is a design document so far, not built code."

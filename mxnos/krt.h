@@ -17,14 +17,22 @@
 
 #include <stdarg.h>   /* the compiler's own header — works freestanding */
 
+#ifdef KRT_HOST_TEST
+#include <stddef.h>  /* host test: use the computer's size_t and NULL */
+#else
 typedef unsigned int size_t;
 #define NULL ((void *)0)
+#endif
 
-/* ---- memory: a bump allocator (see krt.c) ---- */
+/* ---- memory: M4 first-fit allocator with free lists ---- */
 void *malloc(size_t n);
 void *calloc(size_t n, size_t sz);
 void *realloc(void *p, size_t n);
 void free(void *p);
+size_t krt_mem_used(void);   /* payload bytes in blocks that are in use */
+size_t krt_mem_free(void);   /* payload bytes in free blocks */
+void krt_mem_dump(void);     /* print every heap block (debug/demo) */
+int krt_memtest(void);       /* M4 self-test; returns failed checks */
 
 /* ---- strings ---- */
 size_t strlen(const char *s);

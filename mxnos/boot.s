@@ -7,6 +7,8 @@
  *      Linux included).
  *   2. It sets up a stack, so the kernel can call functions.
  *   3. It calls main() — which is the compiled KIRO program.
+ *      (M4: it first calls krt_memtest(), the allocator self-test,
+ *      so the boot log proves the heap works before the shell runs.)
  *
  * After main() returns, the CPU just halts forever.
  */
@@ -36,6 +38,7 @@ stack_top:
 .type _start, @function
 _start:
     mov $stack_top, %esp   /* set up the stack */
+    call krt_memtest       /* M4: prove the allocator before the shell */
     call main              /* run the kernel (compiled KIRO) */
     cli                    /* main returned: stop interrupts... */
 1:  hlt                    /* ...and halt forever */

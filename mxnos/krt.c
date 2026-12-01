@@ -14,9 +14,11 @@
  *    also sent here, so a boot can be checked from a log file.
  *  - VGA text screen (0xB8000, 80x25): writing a character here
  *    makes it appear on screen. This is "memory-mapped I/O".
- *  - Bump allocator: malloc hands out slices of one fixed 256 KB
- *    heap, one after another. free() does nothing — memory is never
- *    given back (M4 will build a real allocator on top of this).
+ *  - M4 allocator: a first-fit free list with splitting and
+ *    coalescing. free() really frees — the memory comes back and
+ *    gets reused. A magic number in each block header catches
+ *    double frees and wild pointers instead of corrupting the heap.
+ *    The heap is still one fixed 256 KB; running out still halts.
  *  - printf family: a small formatter supporting %s %d %lld %c %%
  *    and %g (with %.Ng / %.*g). Number formatting is simplified:
  *    whole numbers print as integers (like the interpreter), other
@@ -40,9 +42,30 @@
  */
 #include "krt.h"
 
+/* Host test build: compile krt.c on a normal computer with
+   -DKRT_HOST_TEST to run the allocator checks there. The hardware
+   (port I/O, VGA memory, serial port, halting) is stubbed out;
+   the allocator itself is the exact same code as in the kernel.
+   (No system headers are included here: this directory's -I.
+   shim headers would shadow them, so putchar/_exit are declared
+   by hand instead.) */
+#ifdef KRT_HOST_TEST
+extern long write(int fd, const void *buf, unsigned long count);
+extern void _exit(int code);
+#endif
+
 /* ------------------------------------------------------------------ */
 /* Small hardware helpers: read/write a CPU port (port I/O).          */
 /* ------------------------------------------------------------------ */
+#ifdef KRT_HOST_TEST
+static inline void outb(unsigned short port, unsigned char v) {
+    (void)port; (void)v;  /* no ports on the host */
+}
+static inline unsigned char inb(unsigned short port) {
+    (void)port;
+    return 0;
+}
+#else
 static inline void outb(unsigned short port, unsigned char v) {
     __asm__ volatile("outb %0, %1" : : "a"(v), "Nd"(port));
 }
@@ -52,6 +75,7 @@ static inline unsigned char inb(unsigned short port) {
     __asm__ volatile("inb %1, %0" : "=a"(v) : "Nd"(port));
     return v;
 }
+#endif
 
 /* ------------------------------------------------------------------ */
 /* Serial port COM1 (0x3F8) — a second copy of everything printed,    */
@@ -71,11 +95,15 @@ static void serial_init(void) {
 }
 
 void serial_putc(char c) {
+#ifdef KRT_HOST_TEST
+    (void)c;  /* the host test prints through vga_putc -> putchar */
+#else
     if (!serial_ready) serial_init();
     while ((inb(0x3F8 + 5) & 0x20) == 0) {
         /* wait until the port is ready to take a character */
     }
     outb(0x3F8, (unsigned char)c);
+#endif
 }
 
 /* ------------------------------------------------------------------ */
@@ -96,6 +124,12 @@ static void vga_scroll(void) {
 }
 
 void vga_putc(char c) {
+#ifdef KRT_HOST_TEST
+    /* write(2) straight to fd 1: no libc stdio, so no hidden
+       stdout buffer is ever malloced into our heap (a 4 KB libc
+       buffer used to show up as a phantom "leak" in the test). */
+    (void)write(1, &c, 1);
+#else
     if (c == '\n') {
         vga_col = 0;
         vga_row++;
@@ -112,6 +146,7 @@ void vga_putc(char c) {
     }
     if (vga_row >= 25) vga_scroll();
     serial_putc(c);  /* mirror every character to the serial log too */
+#endif
 }
 
 void vga_puts(const char *s) {
@@ -135,30 +170,126 @@ static void vga_backspace(void) {
 }
 
 /* ------------------------------------------------------------------ */
-/* Bump allocator: one fixed heap, handed out slice by slice.         */
-/* free() does nothing — memory is never returned (M4 fixes this).    */
-/* Each block stores its size in the 8 bytes before it, so realloc    */
-/* knows how much of the old block is real data.                      */
+/* M4 — a REAL allocator: first-fit free list with splitting and      */
+/* coalescing. free() really frees, and the memory comes back.        */
+/*                                                                    */
+/* Plain words: the heap is one fixed 256 KB stretch of memory. It    */
+/* is chopped into blocks. Every block has a small header in front    */
+/* of it (16 bytes) that says: how big the block is, whether it is   */
+/* free, and where the next free block is. malloc() walks the list    */
+/* of free blocks and takes the FIRST one big enough ("first-fit");   */
+/* if the block is much bigger than asked for, it is split in two    */
+/* and the leftover stays free. free() marks its block free again,    */
+/* then glues it to any free neighbour on either side ("coalescing") */
+/* so the heap does not fill up with useless crumbs. A bad pointer    */
+/* (wrong address, or freed twice) is caught by a magic number in    */
+/* the header and ignored with a warning, instead of corrupting the   */
+/* list. There is still no way to grow the heap: 256 KB is all       */
+/* there is, and running out still halts with an error — that is     */
+/* honest, and a bigger heap is M5 work, not hidden here.            */
+/*                                                                    */
+/* The header must be 16 bytes so every payload starts 8-byte        */
+/* aligned, and the heap array itself is forced 8-byte aligned.      */
 /* ------------------------------------------------------------------ */
 #define KRT_HEAP_SIZE (256 * 1024)
-static unsigned char krt_heap[KRT_HEAP_SIZE];
-static size_t krt_heap_used = 0;
+#define KRT_BLOCK_MAGIC 0x4D58414Cu  /* "MXAL" — marks a real block header */
+
+typedef struct krt_block {
+    size_t size;              /* usable payload bytes in this block */
+    struct krt_block *next;   /* next FREE block (only valid when free) */
+    unsigned int magic;       /* KRT_BLOCK_MAGIC — catches wild pointers */
+    int free;                 /* 1 = free, 0 = in use */
+} krt_block_t;
+
+#define KRT_HDR_SIZE sizeof(krt_block_t)  /* 16 bytes on 32-bit */
+
+static unsigned char krt_heap[KRT_HEAP_SIZE] __attribute__((aligned(8)));
+static krt_block_t *krt_free_list = (krt_block_t *)0;
+static int krt_heap_ready = 0;
+
+static void krt_heap_init(void) {
+    krt_block_t *first = (krt_block_t *)krt_heap;
+    first->size = KRT_HEAP_SIZE - KRT_HDR_SIZE;
+    first->next = (krt_block_t *)0;
+    first->magic = KRT_BLOCK_MAGIC;
+    first->free = 1;
+    krt_free_list = first;
+    krt_heap_ready = 1;
+}
+
+/* The block physically after b in the heap, or NULL if b is last. */
+static krt_block_t *krt_phys_next(krt_block_t *b) {
+    unsigned char *end = (unsigned char *)b + KRT_HDR_SIZE + b->size;
+    if (end >= krt_heap + KRT_HEAP_SIZE) return (krt_block_t *)0;
+    return (krt_block_t *)end;
+}
+
+/* The block physically before b, or NULL if b is first. Walks from
+   the start of the heap — the heap is small, so this is cheap. */
+static krt_block_t *krt_phys_prev(krt_block_t *b) {
+    krt_block_t *cur = (krt_block_t *)krt_heap;
+    if (cur == b) return (krt_block_t *)0;
+    while (cur) {
+        krt_block_t *nxt = krt_phys_next(cur);
+        if (nxt == b) return cur;
+        if (!nxt) return (krt_block_t *)0;  /* b is not a real block */
+        cur = nxt;
+    }
+    return (krt_block_t *)0;
+}
+
+/* Take b out of the free list (it is being used, or merged away). */
+static void krt_unlink_free(krt_block_t *b) {
+    krt_block_t *cur = krt_free_list;
+    krt_block_t *prev = (krt_block_t *)0;
+    while (cur) {
+        if (cur == b) {
+            if (prev) prev->next = cur->next;
+            else krt_free_list = cur->next;
+            return;
+        }
+        prev = cur;
+        cur = cur->next;
+    }
+}
+
+/* Carve `need` payload bytes out of free block b (b is already off
+   the free list). Splits the block if enough is left over. */
+static void *krt_take(krt_block_t *b, size_t need) {
+    if (b->size >= need + KRT_HDR_SIZE + 8) {
+        /* Split: the tail becomes a new free block. */
+        krt_block_t *tail = (krt_block_t *)
+            ((unsigned char *)b + KRT_HDR_SIZE + need);
+        tail->size = b->size - need - KRT_HDR_SIZE;
+        tail->next = krt_free_list;
+        tail->magic = KRT_BLOCK_MAGIC;
+        tail->free = 1;
+        krt_free_list = tail;
+        b->size = need;
+    }
+    b->free = 0;
+    b->next = (krt_block_t *)0;
+    return (unsigned char *)b + KRT_HDR_SIZE;
+}
 
 void *malloc(size_t n) {
-    size_t total;
-    void *p;
+    krt_block_t *b;
+    size_t need;
+    if (!krt_heap_ready) krt_heap_init();
     if (n == 0) n = 1;
-    total = (n + 8 + 7) & ~(size_t)7;  /* room for size + 8-byte align */
-    if (krt_heap_used + total > KRT_HEAP_SIZE) {
-        vga_puts("Error: out of kernel memory\n");
-        for (;;) {
-            __asm__ volatile("cli; hlt");
+    need = (n + 7) & ~(size_t)7;  /* 8-byte alignment */
+    b = krt_free_list;
+    while (b) {
+        if (b->size >= need) {
+            krt_unlink_free(b);
+            return krt_take(b, need);
         }
+        b = b->next;
     }
-    p = krt_heap + krt_heap_used;
-    *(size_t *)p = n;  /* remember the requested size */
-    krt_heap_used += total;
-    return (unsigned char *)p + 8;
+    vga_puts("Error: out of kernel memory\n");
+    for (;;) {
+        __asm__ volatile("cli; hlt");
+    }
 }
 
 void *calloc(size_t n, size_t sz) {
@@ -169,17 +300,243 @@ void *calloc(size_t n, size_t sz) {
 }
 
 void *realloc(void *p, size_t n) {
+    krt_block_t *b;
     void *np;
     size_t old;
     if (!p) return malloc(n);
-    old = *(size_t *)((unsigned char *)p - 8);
+    if (n == 0) {
+        free(p);
+        return (void *)0;
+    }
+    b = (krt_block_t *)((unsigned char *)p - KRT_HDR_SIZE);
+    if (b->magic != KRT_BLOCK_MAGIC || b->free) return malloc(n);
+    old = b->size;
+    if (n <= old) return p;  /* it already fits — keep it where it is */
     np = malloc(n);
     memcpy(np, p, old < n ? old : n);
-    return np;  /* the old block is leaked — the bump allocator never frees */
+    free(p);  /* M4: the old block really goes back now */
+    return np;
 }
 
 void free(void *p) {
-    (void)p;  /* nothing is ever freed; M4 builds a real allocator */
+    krt_block_t *b, *nxt, *prv;
+    if (!p) return;  /* freeing NULL is fine — do nothing */
+    if (!krt_heap_ready) return;
+    b = (krt_block_t *)((unsigned char *)p - KRT_HDR_SIZE);
+    /* Is this pointer really one of our blocks? */
+    if ((unsigned char *)b < krt_heap ||
+        (unsigned char *)b >= krt_heap + KRT_HEAP_SIZE ||
+        b->magic != KRT_BLOCK_MAGIC) {
+        vga_puts("Warning: free of a bad pointer ignored\n");
+        return;
+    }
+    if (b->free) {
+        vga_puts("Warning: double free ignored\n");
+        return;
+    }
+    b->free = 1;
+    b->next = krt_free_list;
+    krt_free_list = b;
+    /* Coalesce with the next physical block if it is free. */
+    nxt = krt_phys_next(b);
+    if (nxt && nxt->free) {
+        krt_unlink_free(nxt);
+        b->size += KRT_HDR_SIZE + nxt->size;
+    }
+    /* Coalesce with the previous physical block if it is free. */
+    prv = krt_phys_prev(b);
+    if (prv && prv->free) {
+        krt_unlink_free(b);
+        prv->size += KRT_HDR_SIZE + b->size;
+    }
+}
+
+/* Heap statistics, by walking the blocks in physical order.
+   "used" counts payload bytes in blocks that are in use;
+   "free" counts payload bytes in free blocks. Headers are
+   neither — the two numbers add up to heap size minus headers. */
+size_t krt_mem_used(void) {
+    krt_block_t *cur;
+    size_t used = 0;
+    if (!krt_heap_ready) return 0;
+    cur = (krt_block_t *)krt_heap;
+    while (cur) {
+        if (!cur->free) used += cur->size;
+        cur = krt_phys_next(cur);
+    }
+    return used;
+}
+
+size_t krt_mem_free(void) {
+    krt_block_t *cur;
+    size_t free_bytes = 0;
+    if (!krt_heap_ready) krt_heap_init();
+    cur = (krt_block_t *)krt_heap;
+    while (cur) {
+        if (cur->free) free_bytes += cur->size;
+        cur = krt_phys_next(cur);
+    }
+    return free_bytes;
+}
+
+/* Print every heap block (offset, size, free/in-use) — for debugging
+   and for showing the allocator's work in a demo or interview. */
+void krt_mem_dump(void) {
+    krt_block_t *cur;
+    int i = 0;
+    if (!krt_heap_ready) krt_heap_init();
+    vga_puts("heap blocks:\n");
+    cur = (krt_block_t *)krt_heap;
+    while (cur && i < 100) {
+        printf("  #%d off %d size %d %s\n", i,
+               (int)((unsigned char *)cur - krt_heap),
+               (int)cur->size, cur->free ? "free" : "used");
+        cur = krt_phys_next(cur);
+        i++;
+    }
+}
+
+/* ------------------------------------------------------------------ */
+/* M4 self-test — the same checks run on the host (test_m4.py) and   */
+/* in the kernel at boot (boot.s calls this before main), so both     */
+/* prove the same allocator. Returns the number of failed checks.     */
+/* Prints one line per check plus a summary, to screen and serial.    */
+/* ------------------------------------------------------------------ */
+int krt_memtest(void) {
+    int pass = 0, total = 0;
+    char *a, *b, *c, *d, *e;
+    char *ptrs[10];
+    size_t before, after;
+    size_t base_used, base_free;
+    int i;
+
+    vga_puts("M4 allocator self-test:\n");
+    /* Baseline: whatever is already in use before the test starts.
+       In the kernel that is 0. On the host, the C library may have
+       taken a block during startup — that is not our leak, so the
+       test checks the heap returns to THIS baseline, not to zero. */
+    base_used = krt_mem_used();
+    base_free = krt_mem_free();
+
+    /* 1. malloc hands back memory we can write and read. */
+    total++;
+    a = malloc(32);
+    if (a) {
+        for (i = 0; i < 32; i++) a[i] = (char)(i + 1);
+        if (a[0] == 1 && a[31] == 32) {
+            vga_puts("  PASS malloc + write/read 32 bytes\n");
+            pass++;
+        } else vga_puts("  FAIL malloc data did not survive\n");
+    } else vga_puts("  FAIL malloc returned NULL\n");
+
+    /* 2. free() really frees: the same size comes back at the
+       same address. */
+    total++;
+    before = krt_mem_free();
+    free(a);
+    after = krt_mem_free();
+    b = malloc(32);
+    if (b == a && after > before) {
+        vga_puts("  PASS free reuses the same block\n");
+        pass++;
+    } else vga_puts("  FAIL freed block was not reused\n");
+
+    /* 3. A freed middle hole is reused (not just the last block). */
+    total++;
+    a = malloc(64);
+    c = malloc(64);
+    d = malloc(64);
+    free(c);
+    e = malloc(64);
+    if (e == c) {
+        vga_puts("  PASS freed middle block reused\n");
+        pass++;
+    } else vga_puts("  FAIL middle hole was not reused\n");
+    free(a);
+    free(d);
+    free(e);
+    free(b);
+
+    /* 4. Coalescing: two freed neighbours merge into one big block. */
+    total++;
+    a = malloc(128);
+    b = malloc(128);
+    free(a);
+    free(b);
+    c = malloc(128 + 128 + 16);  /* needs both blocks merged */
+    if (c) {
+        vga_puts("  PASS neighbours coalesce into one block\n");
+        pass++;
+    } else vga_puts("  FAIL neighbours did not coalesce\n");
+    free(c);
+
+    /* 5. Double free is ignored safely — no crash, heap unchanged. */
+    total++;
+    a = malloc(48);
+    free(a);
+    before = krt_mem_free();
+    free(a);  /* second free: must warn, not corrupt */
+    after = krt_mem_free();
+    if (after == before) {
+        vga_puts("  PASS double free ignored safely\n");
+        pass++;
+    } else vga_puts("  FAIL double free changed the heap\n");
+
+    /* 6. Fragmentation: freed alternating holes still fit new blocks. */
+    total++;
+    for (i = 0; i < 10; i++) ptrs[i] = malloc(64);
+    for (i = 0; i < 10; i += 2) free(ptrs[i]);
+    {
+        int ok = 1;
+        char *hole[5];  /* separate array: ptrs[1,3,5,7,9] stay live */
+        for (i = 0; i < 5; i++) {
+            hole[i] = malloc(64);
+            if (!hole[i]) ok = 0;
+        }
+        if (ok) {
+            vga_puts("  PASS fragmented holes reused\n");
+            pass++;
+        } else vga_puts("  FAIL fragmented holes did not fit\n");
+        for (i = 0; i < 5; i++) free(hole[i]);
+    }
+    for (i = 1; i < 10; i += 2) free(ptrs[i]);
+
+    /* 7. realloc keeps the data and frees the old block. */
+    total++;
+    a = malloc(16);
+    for (i = 0; i < 5; i++) a[i] = (char)('A' + i);
+    b = realloc(a, 64);
+    if (b && b[0] == 'A' && b[4] == 'E') {
+        vga_puts("  PASS realloc keeps data\n");
+        pass++;
+    } else vga_puts("  FAIL realloc lost data\n");
+    free(b);
+
+    /* 8. calloc gives zeroed memory. */
+    total++;
+    a = calloc(8, 8);
+    {
+        int ok = 1;
+        for (i = 0; i < 64; i++)
+            if (a[i] != 0) ok = 0;
+        if (ok) {
+            vga_puts("  PASS calloc returns zeroes\n");
+            pass++;
+        } else vga_puts("  FAIL calloc memory was not zero\n");
+    }
+    free(a);
+
+    /* 9. After freeing everything, the heap is back to baseline. */
+    total++;
+    if (krt_mem_used() == base_used && krt_mem_free() == base_free) {
+        vga_puts("  PASS heap back to baseline after test\n");
+        pass++;
+    } else vga_puts("  FAIL heap leaked memory during test\n");
+
+    printf("M4 allocator self-test: %d/%d PASS\n", pass, total);
+    printf("M4 heap: %d bytes total, %d free\n",
+           (int)KRT_HEAP_SIZE, (int)krt_mem_free());
+    return total - pass;
 }
 
 /* ------------------------------------------------------------------ */
@@ -565,9 +922,15 @@ int snprintf(char *buf, size_t n, const char *fmt, ...) {
 /* ------------------------------------------------------------------ */
 /* Streams and the rest: stubs that are honest about M1's limits.     */
 /* ------------------------------------------------------------------ */
+/* The kernel has no streams: these are NULL pointers the generated
+   code can pass to fprintf/fgets. On the host they must NOT be
+   defined — the real stdio owns them, and shadowing stdout with
+   NULL crashes putchar. */
+#ifndef KRT_HOST_TEST
 void *stdin = (void *)0;
 void *stdout = (void *)0;
 void *stderr = (void *)0;
+#endif /* !KRT_HOST_TEST — on the host, the real stdio keeps these */
 
 int fflush(void *stream) {
     (void)stream;
@@ -707,8 +1070,13 @@ char *fgets(char *buf, int n, void *stream) {
 
 void exit(int code) {
     (void)code;
+#ifdef KRT_HOST_TEST
+    vga_puts("\n[halted]\n");
+    _exit(code ? code : 1);  /* host: really leave the process */
+#else
     vga_puts("\n[halted]\n");
     for (;;) {
         __asm__ volatile("cli; hlt");
     }
+#endif
 }

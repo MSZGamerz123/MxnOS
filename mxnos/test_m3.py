@@ -17,7 +17,7 @@ What it types:
 
 Expected serial log, in order:
   Hello, MxnOS
-  MxnOS v0.1 - kernel M3
+  MxnOS v0.1 - kernel M4
   MxnOS> Commands:
   MxnOS> MxnOS is an operating system written in KIRO,
   MxnOS> Unknown command: bogus
@@ -129,7 +129,7 @@ def main():
 
     checks = [
         ("Hello, MxnOS", "boot hello line"),
-        ("MxnOS v0.1 - kernel M3", "M3 version line"),
+        ("MxnOS v0.1 - kernel M4", "M4 version line"),
         ("Commands:", "help listed the commands"),
         ("help  - show this list", "help text present"),
         ("MxnOS is an operating system written in KIRO,", "about text present"),

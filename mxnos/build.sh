@@ -1,5 +1,5 @@
 #!/bin/bash
-# build.sh — build the MxnOS M3 kernel and boot it in QEMU.
+# build.sh — build the MxnOS M4 kernel and boot it in QEMU.
 #
 # What it does, step by step:
 #   1. Compiles kernel.kiro with OUR OWN KIRO compiler -> kernel.c
@@ -81,4 +81,4 @@ elif python3 -c "import PIL" 2>/dev/null; then
     python3 -c "from PIL import Image; Image.open('shot.ppm').save('shot.png')" \
         && echo "OK: screenshot also as shot.png"
 fi
-echo "M3 BUILD OK — MxnOS booted and said hello. Run ./test_m3.py for the shell proof."
+echo "M4 BUILD OK — MxnOS booted, allocator self-test passed, and it said hello. Run ./test_m3.py for the shell proof and ./test_m4.py for the allocator proof."

@@ -1,6 +1,10 @@
-// MxnOS kernel — milestone M3: a real shell.
+// MxnOS kernel — milestone M4: the shell, on a real allocator.
 //
-// M2 only echoed lines back. M3 understands commands:
+// M3 built the shell (help/about/clear/exit). M4 changed what is
+// underneath it: the runtime's bump allocator became a first-fit
+// free-list allocator — free() really frees, blocks split and merge.
+// The shell itself is unchanged, except it now says M4 at boot and
+// the about text mentions the allocator. See krt.c for the design.
 //   help  — list the commands
 //   about — what MxnOS is
 //   clear — clear the screen
@@ -13,9 +17,9 @@
 // the screen up as lines arrive, so the old text scrolls away and
 // the screen looks empty. A real clear (resetting the VGA cursor
 // and blanking the buffer) needs a runtime call KIRO cannot express
-// yet — that is M4/M5 work, not hidden here.
+// yet — that is M5 work, not hidden here.
 print "Hello, MxnOS"
-print "MxnOS v0.1 - kernel M3"
+print "MxnOS v0.1 - kernel M4"
 print "Type help for a list of commands."
 let line = input("MxnOS> ")
 while line != "exit" {
@@ -30,6 +34,7 @@ while line != "exit" {
         print "Manjot's own programming language."
         print "M1 said hello. M2 read the keyboard."
         print "M3 is this shell."
+        print "M4 is a real allocator: free() really frees."
     } else if line == "clear" {
         let i = 0
         while i < 30 {
