@@ -6,9 +6,12 @@
  *      for to recognise a bootable kernel (every OS has one of these,
  *      Linux included).
  *   2. It sets up a stack, so the kernel can call functions.
- *   3. It calls main() — which is the compiled KIRO program.
- *      (M4: it first calls krt_memtest(), the allocator self-test,
- *      so the boot log proves the heap works before the shell runs.)
+ *   3. It saves what GRUB left in the registers — EAX (the magic
+ *      0x2BADB002) and EBX (the Multiboot info pointer) — into
+ *      krt_multiboot_init() (M5), proves the allocator (M4), then
+ *      calls main() — which is the compiled KIRO program.
+ *      (Before M5 this file threw EBX away, so the kernel never
+ *      knew what memory the machine had or what GRUB had loaded.)
  *
  * After main() returns, the CPU just halts forever.
  */
@@ -38,6 +41,13 @@ stack_top:
 .type _start, @function
 _start:
     mov $stack_top, %esp   /* set up the stack */
+    /* M5: GRUB leaves EAX = magic, EBX = Multiboot info pointer.
+       Hand both to the runtime before anything else touches them:
+       push the 2nd argument (EBX) first, then the 1st (EAX). */
+    push %ebx
+    push %eax
+    call krt_multiboot_init
+    add $8, %esp
     call krt_memtest       /* M4: prove the allocator before the shell */
     call main              /* run the kernel (compiled KIRO) */
     cli                    /* main returned: stop interrupts... */

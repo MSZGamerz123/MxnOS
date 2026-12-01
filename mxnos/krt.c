@@ -402,6 +402,160 @@ void krt_poke(unsigned int addr, unsigned char v) {
     *(volatile unsigned char *)addr = v;
 }
 
+/* ------------------------------------------------------------------ */
+/* Multiboot info (M5): what GRUB tells the kernel at boot.           */
+/*                                                                    */
+/* When GRUB jumps to _start it leaves two things in the registers:   */
+/*   EAX = 0x2BADB002 (the magic — "this really is a Multiboot boot")  */
+/*   EBX = a pointer to a multiboot_info struct. boot.s saves both    */
+/*   into krt_multiboot_init() before main() runs. The struct is a    */
+/*   flat list of 32-bit fields; only the ones we read are named:     */
+/*     [0]  flags      bit 0: mem_* valid, bit 3: mods_* valid,       */
+/*                    bit 6: mmap_* valid (bit = 1 means "present")   */
+/*     [1]  mem_lower  conventional memory, in KB (below 1 MB)        */
+/*     [2]  mem_upper  extended memory, in KB (above 1 MB)            */
+/*     [5]  mods_count how many modules GRUB loaded                   */
+/*     [6]  mods_addr  pointer to the module array (16 bytes each:    */
+/*                    mod_start, mod_end, string pointer, reserved)  */
+/*     [11] mmap_length how many bytes of map entries follow          */
+/*     [12] mmap_addr   pointer to the first map entry                */
+/*   One map entry: size (of the rest of the entry), base_addr (64    */
+/*   bit), length (64 bit), type (1 = available RAM, 2 = reserved,    */
+/*   3 = ACPI reclaimable, 4 = ACPI NVS, 5 = bad RAM). Entries are    */
+/*   walked with size+4, not a fixed stride — the spec allows the     */
+/*   entry to grow in later versions.                                 */
+/*   Our printf has no %x, so addresses are printed by a small hex    */
+/*   helper below (one nibble at a time, through vga_putc — which     */
+/*   writes to the screen AND the serial log, like everything else).  */
+/* ------------------------------------------------------------------ */
+#define MB_MAGIC 0x2BADB002
+
+static unsigned long g_mb_magic = 0;
+static volatile unsigned long *g_mbi = 0;
+
+/* One 32-bit value as 0x........ (our printf has no %x). */
+static void krt_put_hex32(unsigned int v) {
+    int i;
+    vga_putc('0');
+    vga_putc('x');
+    for (i = 7; i >= 0; i--) {
+        unsigned int d = (v >> (i * 4)) & 0xF;
+        vga_putc((char)(d < 10 ? '0' + d : 'a' + d - 10));
+    }
+}
+
+/* One 64-bit value as 0x................ (high half, then low half). */
+static void krt_put_hex64(unsigned int hi, unsigned int lo) {
+    int i;
+    unsigned int halves[2];
+    halves[0] = hi;
+    halves[1] = lo;
+    vga_putc('0');
+    vga_putc('x');
+    for (i = 0; i < 2; i++) {
+        int j;
+        for (j = 7; j >= 0; j--) {
+            unsigned int d = (halves[i] >> (j * 4)) & 0xF;
+            vga_putc((char)(d < 10 ? '0' + d : 'a' + d - 10));
+        }
+    }
+}
+
+/* Called by boot.s first thing, with GRUB's EAX (magic) and EBX
+   (the info pointer). Prints one line so the boot log proves the
+   hand-off from GRUB actually happened. */
+void krt_multiboot_init(unsigned long magic, unsigned long mbi) {
+    g_mb_magic = magic;
+    g_mbi = (volatile unsigned long *)mbi;
+    if (magic == MB_MAGIC && mbi != 0) {
+        vga_puts("Multiboot: magic OK, info at ");
+        krt_put_hex32((unsigned int)mbi);
+        vga_putc('\n');
+    } else {
+        vga_puts("Multiboot: BAD magic — no boot info\n");
+    }
+}
+
+/* The `modules` shell command: list every file GRUB loaded for us. */
+void krt_modules_print(void) {
+    unsigned int flags, count, addr, i;
+    if (g_mb_magic != MB_MAGIC || !g_mbi) {
+        vga_puts("modules: no Multiboot info\n");
+        return;
+    }
+    flags = g_mbi[0];
+    if (!(flags & 0x8)) {
+        vga_puts("modules: no module list in Multiboot info\n");
+        return;
+    }
+    count = g_mbi[5];
+    addr = g_mbi[6];
+    printf("modules: %d module(s)\n", (int)count);
+    for (i = 0; i < count; i++) {
+        volatile unsigned int *m = (volatile unsigned int *)(addr + i * 16);
+        unsigned int start = m[0], end = m[1];
+        const char *s = (const char *)m[2];
+        printf("  module %d: ", (int)i);
+        krt_put_hex32(start);
+        vga_puts(" - ");
+        krt_put_hex32(end);
+        printf(" (%d bytes) %s\n", (int)(end - start), s ? s : "");
+    }
+}
+
+static const char *krt_mmap_type(unsigned int t) {
+    switch (t) {
+        case 1: return "available";
+        case 2: return "reserved";
+        case 3: return "ACPI reclaimable";
+        case 4: return "ACPI NVS";
+        case 5: return "bad RAM";
+        default: return "unknown";
+    }
+}
+
+/* The `memmap` shell command: print the physical memory map GRUB
+   gave us — every region, its start and end, and what it is. */
+void krt_memmap_print(void) {
+    unsigned int flags, len, addr, p, end, n;
+    if (g_mb_magic != MB_MAGIC || !g_mbi) {
+        vga_puts("memmap: no Multiboot info\n");
+        return;
+    }
+    flags = g_mbi[0];
+    if (flags & 0x1)
+        printf("mem: lower %d KB, upper %d KB\n",
+               (int)g_mbi[1], (int)g_mbi[2]);
+    if (!(flags & 0x40)) {
+        vga_puts("memmap: no memory map in Multiboot info\n");
+        return;
+    }
+    len = g_mbi[11];
+    addr = g_mbi[12];
+    printf("memmap: %d bytes of entries\n", (int)len);
+    p = addr;
+    end = addr + len;
+    n = 0;
+    while (p < end && n < 64) {
+        volatile unsigned int *e = (volatile unsigned int *)p;
+        unsigned int size = e[0];
+        unsigned int base_lo = e[1], base_hi = e[2];
+        unsigned int len_lo = e[3], len_hi = e[4];
+        unsigned int type = e[5];
+        unsigned int end_lo = base_lo + len_lo;
+        unsigned int end_hi = base_hi + len_hi + (end_lo < base_lo ? 1 : 0);
+        vga_puts("  mem: ");
+        krt_put_hex64(base_hi, base_lo);
+        vga_puts(" - ");
+        krt_put_hex64(end_hi, end_lo);
+        printf(" type %d (%s)\n", (int)type, krt_mmap_type(type));
+        if (size < 20) break;  /* corrupt entry: stop, do not walk off */
+        p += size + 4;
+        n++;
+    }
+    printf("memmap: %d region(s)\n", (int)n);
+}
+
 /* Print every heap block (offset, size, free/in-use) — for debugging
    and for showing the allocator's work in a demo or interview. */
 void krt_mem_dump(void) {

@@ -129,7 +129,7 @@ def run_qemu_part():
         ("M4 allocator self-test: 9/9 PASS", "all 9 allocator checks passed"),
         ("M4 heap: 262144 bytes total", "heap size line present"),
         ("Hello, MxnOS", "boot hello line"),
-        ("MxnOS v0.1 - kernel M4", "M4 version line"),
+        ("MxnOS v0.1 - kernel M5", "M5 version line"),
         ("Commands:", "help listed the commands"),
         ("MxnOS says goodbye.", "exit left the shell"),
     ]

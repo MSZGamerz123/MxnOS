@@ -1,5 +1,5 @@
 #!/bin/bash
-# build.sh — build the MxnOS M4 kernel and boot it in QEMU.
+# build.sh — build the MxnOS M5 kernel and boot it in QEMU.
 #
 # Usage: ./build.sh [program.kiro]   (default: kernel.kiro — the shell)
 # A test program (e.g. m4b-test.kiro) can be built as the kernel the
@@ -12,15 +12,18 @@
 #      (and a normal Linux binary, kernel.host, just to check the
 #      KIRO program itself is correct before it becomes a kernel).
 #   1b. Runs kernel.host with M3 shell commands on stdin ("help",
-#       "about", "bogus", an empty line, "clear", "exit") — the same
-#       lines the QEMU shell test types, so the host and the kernel
-#       agree. (For a test program that never reads input, the piped
-#       lines are simply ignored.)
+#       "about", "bogus", an empty line, "clear", "modules",
+#       "memmap", "exit") — the same lines the QEMU shell test types,
+#       so the host and the kernel agree. (For a test program that
+#       never reads input, the piped lines are simply ignored.)
 #   2. Compiles kernel.c freestanding (-ffreestanding -nostdlib):
 #      no operating system underneath, so the compiler's libc calls
 #      are answered by krt.c in this directory (see README.md).
 #   3. Assembles boot.s, links everything into mxnos.kernel.
-#   4. Builds a bootable ISO with GRUB.
+#   4. Builds a bootable ISO with GRUB — including dummy.bin, a
+#      256-byte file GRUB loads as a module so the `modules` shell
+#      command has something real to list (M5). The ISO is rebuilt
+#      from scratch every time, so the module is always in it.
 #   5. Boots the ISO in QEMU, saves the serial log, and takes a
 #      screenshot of the virtual screen as proof.
 #
@@ -39,7 +42,7 @@ echo "== 1. KIRO -> C (our own compiler): $PROG =="
 python3 ../compiler.py "$PROG" -o kernel.host
 
 echo "== 1b. Host check: the KIRO program on its own =="
-printf 'help\nabout\nbogus\n\nclear\nexit\n' | ./kernel.host
+printf 'help\nabout\nbogus\n\nclear\nmodules\nmemmap\nexit\n' | ./kernel.host
 
 echo "== 2. Freestanding compile (no OS underneath) =="
 gcc -m32 -ffreestanding -nostdlib -fno-builtin -fno-stack-protector \
@@ -52,9 +55,17 @@ echo "== 3. Link the kernel =="
 ld -m elf_i386 -T linker.ld -o mxnos.kernel boot.o kernel.o krt.o
 
 echo "== 4. Bootable ISO with GRUB =="
+# M5: the dummy module — 256 bytes of plain text, rebuilt every time
+# so its size is exact. GRUB loads it (see grub.cfg) and the kernel
+# lists it with `modules`. It is a build artifact, never pushed.
+python3 -c "
+line = b'MxnOS dummy module - loaded by GRUB so M5 can list it.\n'
+open('dummy.bin', 'wb').write((line * ((256 // len(line)) + 1))[:256])
+"
 rm -rf iso
 mkdir -p iso/boot/grub
 cp mxnos.kernel iso/boot/mxnos.kernel
+cp dummy.bin iso/boot/dummy.bin
 cp grub.cfg iso/boot/grub/grub.cfg
 grub-mkrescue -o mxnos.iso iso 2>/dev/null
 
@@ -89,4 +100,4 @@ elif python3 -c "import PIL" 2>/dev/null; then
     python3 -c "from PIL import Image; Image.open('shot.ppm').save('shot.png')" \
         && echo "OK: screenshot also as shot.png"
 fi
-echo "M4 BUILD OK — MxnOS booted, allocator self-test passed, and it said hello. Run ./test_m3.py for the shell proof and ./test_m4.py for the allocator proof."
+echo "M5 BUILD OK — MxnOS booted, allocator self-test passed, Multiboot info read, and it said hello. Run ./test_m3.py for the shell proof, ./test_m4.py for the allocator proof, and ./test_m5.py for the Multiboot proof."

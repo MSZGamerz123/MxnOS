@@ -38,6 +38,11 @@ int krt_memtest(void);       /* M4 self-test; returns failed checks */
 unsigned char krt_peek(unsigned int addr);
 void krt_poke(unsigned int addr, unsigned char v);
 
+/* ---- Multiboot info (M5): what GRUB tells the kernel ---- */
+void krt_multiboot_init(unsigned long magic, unsigned long mbi);
+void krt_modules_print(void);   /* the `modules` shell command */
+void krt_memmap_print(void);    /* the `memmap` shell command */
+
 /* ---- strings ---- */
 size_t strlen(const char *s);
 char *strcpy(char *d, const char *s);

@@ -17,7 +17,7 @@ and the memory comes back.
 | `boot.s` | ~40 lines of assembly: Multiboot header, stack setup, calls `main`. |
 | `linker.ld` | Puts the kernel at 1 MB, Multiboot header first. |
 | `grub.cfg` | GRUB menu: one entry, loads the kernel. |
-| `krt.c` / `krt.h` | The freestanding runtime (see below). M2: PS/2 keyboard driver + real `fgets()`. M4: first-fit free-list allocator — `free()` really frees, blocks split and coalesce; `krt_memtest()` proves it at boot; `krt_mem_free()` / `krt_mem_used()` / `krt_mem_dump()` report on the heap. |
+| `krt.c` / `krt.h` | The freestanding runtime (see below). M2: PS/2 keyboard driver + real `fgets()`. M4: first-fit free-list allocator — `free()` really frees, blocks split and coalesce; `krt_memtest()` proves it at boot; `krt_mem_free()` / `krt_mem_used()` / `krt_mem_dump()` report on the heap. M4b: `krt_peek` / `krt_poke` (one raw byte at an address). M5: `krt_multiboot_init` + `krt_modules_print` / `krt_memmap_print` (GRUB's Multiboot info). |
 | `stdio.h`, `stdlib.h`, `string.h`, `math.h` | Shim headers — ours, not the computer's. |
 | `build.sh` | Builds everything and boots it in QEMU. |
 | `test_m2.py` | The M2 keyboard proof (retired: M3 replaced the echo loop with the shell, so its checks no longer apply). |
@@ -26,6 +26,8 @@ and the memory comes back.
 | `test_m4_host.c` | Host harness for M4: runs `krt_memtest()` plus a 600-cycle random alloc/free stress loop. |
 | `m4b-test.kiro` | The M4b proof program: hex literals, `int()`, `peek`/`poke` — runs in the interpreter, compiled on the host, and as a QEMU kernel. |
 | `test_m4b.py` | The M4b proof: interpreter + compiled + QEMU, restores the shell kernel, then runs the M3/M4 regression. |
+| `test_m5.py` | The M5 proof: host stubs + QEMU boot with the dummy module; types `modules` / `memmap` / `exit` and checks the serial log, then runs the M3/M4/M4b regression. |
+| `grub.cfg` | GRUB menu: loads the kernel and the 256-byte `dummy.bin` module (M5) so `modules` has something to list. |
 | `linux-boot-design.md` | DESIGN ONLY: how a bootloader stage in KIRO could one day load a real Linux kernel (bzImage) and hand control to it. Nothing in it is built yet. |
 | `mxnos.iso` | The bootable image (built, not source). |
 | `shot.png` | Screenshot of the boot from the latest `./build.sh` run. |
@@ -321,14 +323,27 @@ the interpreter, as a compiled host binary, and as a QEMU kernel
 (`02 B0 AD 1B`) at `0x100000`. Proof: `./test_m4b.py` exit 0.
 Full detail lives in Manjot's private build doc, not here.
 
+## M5: Multiboot info — the kernel asks GRUB what the machine looks like (verified 2 Dec 2026)
+
+M5 saves what GRUB leaves in the registers at boot (EAX = magic,
+EBX = Multiboot info pointer) and parses it in `krt.c`: the shell
+gained `modules` (lists what GRUB loaded, with address + size)
+and `memmap` (the physical memory map: start, end, type). A
+256-byte dummy module rides in the ISO so `modules` has something
+real to list. Verified: `./test_m5.py` exit 0 — the QEMU serial
+log shows `Multiboot: magic OK`, `modules: 1 module(s)` with
+`(256 bytes) dummy`, and a 6-region map starting at `0x0`
+(`type 1 (available)`). On the host both commands honestly say
+there is no Multiboot info. Full detail lives in Manjot's
+private build doc, not here.
+
 ## What is NOT done yet
 
-- M5: Multiboot-info parsing — pass EBX into the kernel, list
-  modules and the memory map (`modules`, `memmap` shell commands).
 - M6/M7: bzImage header validation, then the actual Linux
   hand-off. The Linux-boot bootloader stage is **designed, not
   built.** See `linux-boot-design.md`. No Linux kernel has been
   loaded by MxnOS, and no bzImage exists in this workspace yet.
+  Next step: build a tiny Linux kernel (`tinyconfig`) to get one.
 - Filesystem, multitasking: still not started.
 
 ## Interview one-liner
@@ -343,6 +358,8 @@ system underneath. The shell understands help, about, clear and
 exit. M4 replaced the bump allocator with a real one — a first-fit
 free list, so free() really frees and neighbouring free blocks
 merge back together, and the kernel proves its own heap with a
-self-test on every boot. Next I am designing a bootloader stage so
+self-test on every boot. M5 reads the Multiboot info GRUB hands
+over at boot, so the shell can list loaded modules and print the
+physical memory map. Next I am designing a bootloader stage so
 the same kernel can one day load a real Linux kernel and hand
 control to it — that is a design document so far, not built code."
