@@ -7,8 +7,11 @@ One test program (m4b-test.kiro) runs in all three places:
   - interpreter:  peek/poke use a 64 KB scratch RAM.
   - compiled host binary: same scratch RAM (via __STDC_HOSTED__).
   - QEMU kernel: peek/poke touch REAL memory — the round-trip
-    pokes free RAM above the kernel image, and the magic check
-    reads our own Multiboot header at 0x100000 (02 B0 AD 1B).
+    pokes free RAM above the kernel image (0x300000), and the
+    magic check reads our own Multiboot header at 0x200000
+    (02 B0 AD 1B). M7 moved the kernel from 1 MB to 2 MB so a
+    Linux bzImage can load at 0x100000; the poke scratch moved
+    with it, past the kernel and the modules.
 
 The host runs and the QEMU run agree on every line except the
 magic bytes (scratch RAM on the host, the real header in QEMU),

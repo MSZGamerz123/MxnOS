@@ -564,27 +564,86 @@ void krt_memmap_print(void) {
    The parser only reads and reports — nothing here jumps to Linux
    or copies the kernel anywhere (that is M7). */
 void krt_bootinfo_print(void) {
-    unsigned int flags, count, addr, i;
+    unsigned int addr, size;
     if (g_mb_magic != MB_MAGIC || !g_mbi) {
         vga_puts("bootinfo: no Multiboot info\n");
         return;
     }
-    flags = g_mbi[0];
-    if (!(flags & 0x8)) {
-        vga_puts("bootinfo: no module list in Multiboot info\n");
+    if (!krt_find_module("bzImage", &addr, &size)) {
+        vga_puts("bootinfo: no bzImage module - GRUB did not load one\n");
         return;
     }
+    bootload_info_print(addr, size);
+}
+
+/* Find a module by its string (the name GRUB was given in
+   grub.cfg). Returns 1 and fills in *addr and *size on success,
+   0 if there is no Multiboot info, no module list, or no such
+   module. Shared by `bootinfo` (M6) and `boot linux` (M7). */
+int krt_find_module(const char *name, unsigned int *addr, unsigned int *size) {
+    unsigned int flags, count, maddr, i;
+    if (g_mb_magic != MB_MAGIC || !g_mbi)
+        return 0;
+    flags = g_mbi[0];
+    if (!(flags & 0x8))
+        return 0;
     count = g_mbi[5];
-    addr = g_mbi[6];
+    maddr = g_mbi[6];
     for (i = 0; i < count; i++) {
-        volatile unsigned int *m = (volatile unsigned int *)(addr + i * 16);
+        volatile unsigned int *m = (volatile unsigned int *)(maddr + i * 16);
         const char *s = (const char *)m[2];
-        if (s && strcmp(s, "bzImage") == 0) {
-            bootload_info_print(m[0], m[1] - m[0]);
-            return;
+        if (s && strcmp(s, name) == 0) {
+            *addr = m[0];
+            *size = m[1] - m[0];
+            return 1;
         }
     }
-    vga_puts("bootinfo: no bzImage module - GRUB did not load one\n");
+    return 0;
+}
+
+/* The Multiboot memory map GRUB gave us: *addr and *len are the
+   map address and byte length. Returns 1 if the map is present,
+   0 if there is no Multiboot info or no map. M7 needs it to
+   build the e820 table Linux reads. */
+int krt_get_mmap(unsigned int *addr, unsigned int *len) {
+    unsigned int flags;
+    if (g_mb_magic != MB_MAGIC || !g_mbi)
+        return 0;
+    flags = g_mbi[0];
+    if (!(flags & 0x40))
+        return 0;
+    *addr = g_mbi[12];
+    *len = g_mbi[11];
+    return 1;
+}
+
+/* Extended memory above 1 MB, in KB (Multiboot mem_upper). 0 if
+   there is no Multiboot info or the field is not valid. M7 uses
+   it to check the decompressed kernel fits in RAM. */
+unsigned int krt_mem_upper_kb(void) {
+    if (g_mb_magic != MB_MAGIC || !g_mbi)
+        return 0;
+    if (!(g_mbi[0] & 0x1))
+        return 0;
+    return g_mbi[2];
+}
+
+/* The `boot linux` shell command (M7): find the bzImage module
+   and hand it to bootload.c, which copies it to its load
+   addresses, builds boot_params, and jumps. This function only
+   returns if a check failed — on success the jump never comes
+   back, and MxnOS is gone. */
+void krt_bootlinux(void) {
+    unsigned int addr, size;
+    if (g_mb_magic != MB_MAGIC || !g_mbi) {
+        vga_puts("boot linux: no Multiboot info\n");
+        return;
+    }
+    if (!krt_find_module("bzImage", &addr, &size)) {
+        vga_puts("boot linux: no bzImage module - GRUB did not load one\n");
+        return;
+    }
+    bootload_boot(addr, size);
 }
 
 /* Print every heap block (offset, size, free/in-use) — for debugging

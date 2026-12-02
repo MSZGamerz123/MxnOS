@@ -47,6 +47,15 @@ void krt_memmap_print(void);    /* the `memmap` shell command */
 void krt_bootinfo_print(void);  /* the `bootinfo` shell command */
 void bootload_info_print(unsigned int addr, unsigned int size);
 
+/* ---- Linux hand-off (M7): boot the bzImage, in bootload.c ---- */
+void krt_bootlinux(void);  /* the `boot linux` shell command */
+void bootload_boot(unsigned int addr, unsigned int size);
+
+/* ---- Multiboot helpers shared with bootload.c (M7) ---- */
+int krt_find_module(const char *name, unsigned int *addr, unsigned int *size);
+int krt_get_mmap(unsigned int *addr, unsigned int *len);
+unsigned int krt_mem_upper_kb(void);
+
 /* ---- hex printing (shared with bootload.c; printf has no %x) ---- */
 void krt_put_hex32(unsigned int v);   /* one 32-bit value as 0x........ */
 void krt_put_hex64(unsigned int hi, unsigned int lo); /* 64-bit as 0x................ */

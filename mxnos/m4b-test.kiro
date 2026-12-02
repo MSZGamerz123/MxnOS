@@ -3,8 +3,9 @@
 //   - on the host (interpreter or compiled binary) peek/poke use a
 //     64 KB scratch RAM, so the same program runs safely;
 //   - in QEMU (as the kernel) peek/poke touch REAL memory: the
-//     round-trip pokes free RAM above the kernel image, and the
-//     magic check reads our own Multiboot header at 0x100000.
+//     round-trip pokes free RAM above the kernel image (0x300000,
+//     past the kernel at 0x200000 and the modules), and the
+//     magic check reads our own Multiboot header at 0x200000.
 // The host run and the QEMU run agree on every line except the
 // magic bytes (scratch RAM on the host, the real header in QEMU);
 // test_m4b.py checks each environment for its own lines.
@@ -20,14 +21,14 @@ let i1 = int(3.7)
 print i1
 let i2 = int(0x10 / 3)
 print i2
-let p1 = poke(0x200000, 65)
-print peek(0x200000)
-let p2 = poke(0x200000, 0x34)
-let p3 = poke(0x200001, 0x12)
-let w = peek(0x200000) + peek(0x200001) * 256
+let p1 = poke(0x300000, 65)
+print peek(0x300000)
+let p2 = poke(0x300000, 0x34)
+let p3 = poke(0x300001, 0x12)
+let w = peek(0x300000) + peek(0x300001) * 256
 print w
-print peek(0x100000)
-print peek(0x100001)
-print peek(0x100002)
-print peek(0x100003)
+print peek(0x200000)
+print peek(0x200001)
+print peek(0x200002)
+print peek(0x200003)
 print "M4b test done"

@@ -7,16 +7,25 @@ and reports every field — without jumping anywhere (that is M7).
 
 The bzImage is Linux 7.3.7-mxnos-tiny, 795,136 bytes, 32-bit,
 SHA-256 6a977dab771a2bca00dd78673ba24bd5d5254aa613ed5c36454ac1dfd5b7e419.
-Its header (verified from the file, not taken on trust):
+Its header (verified from the file, not taken on trust — and
+checked against struct setup_header in the kernel source tree
+that built it, arch/x86/include/uapi/asm/bootparam.h):
   boot magic 0xAA55, setup_sects 31 (setup 16,384 bytes),
   protocol 2.15, loadflags 0x01 (LOAD_HIGH set),
   code32_start 0x100000, relocatable 0,
-  pref_address 0x372000, init_size 776,424,
+  pref_address 0x1000000 (16 MB), init_size 3,612,672,
+  payload_offset 121, payload_length 761,260,
   XZ payload magic at file offset 0x4079.
-Note: pref_address is 0x372000, NOT 0x1000000 — that value is the
-setup_data field at 0x258. And payload_offset/payload_length in
-the header are both 0 (this kernel leaves them zero), so the
-parser finds the XZ stream by scanning the payload, and says so.
+CORRECTION (M7, 2 Dec 2026): this docstring used to say
+pref_address was 0x372000 and init_size 776,424, and that
+payload_offset/payload_length were both 0. Those were read at
+the WRONG offsets (8 bytes too far — the parser skipped
+hardware_subarch_data). The true values are the ones above:
+0x1000000 is pref_address (at 0x258), 3,612,672 is init_size
+(at 0x260), 776,424 is kernel_info_offset (at 0x268), and the
+payload fields really are 121 / 761,260 (at 0x248 / 0x24C).
+The original bzImage-build brief had these right; M6 had
+"corrected" them away. The parser now reads the true offsets.
 
 Part A (host): run the compiled host binary with "bootinfo" on
 stdin. On the host there is no GRUB and no bzImage module, so it
@@ -189,8 +198,10 @@ def run_qemu_part():
         ("code32_start: 0x00100000", "code32_start 0x100000"),
         ("kernel: 7.3.7-mxnos-tiny", "kernel version string"),
         ("relocatable: no", "not relocatable"),
-        ("pref_address: 0x0000000000372000", "pref_address 0x372000"),
-        ("init_size: 776424 bytes", "init_size 776424"),
+        ("pref_address: 0x0000000001000000", "pref_address 0x1000000 (16 MB)"),
+        ("init_size: 3612672 bytes", "init_size 3612672"),
+        ("kernel_info_offset: 0x000bd8e8", "kernel_info_offset 776424"),
+        ("payload_offset: 121, payload_length: 761260", "payload fields 121 / 761260"),
         ("payload: XZ at file offset 0x00004079", "XZ payload at 0x4079"),
         ("bootinfo: OK - header valid", "header valid verdict"),
         ("1 MB collision", "collision reported as an open issue"),

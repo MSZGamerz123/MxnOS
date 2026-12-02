@@ -1,4 +1,4 @@
-# MxnOS — milestones M1–M4: "Hello, MxnOS" + keyboard + shell + real allocator
+# MxnOS — milestones M1–M7: "Hello, MxnOS" + keyboard + shell + real allocator + booting Linux
 
 MxnOS is an operating system written in KIRO, Manjot's own programming
 language. M1 is the first proof that it works: the kernel boots in
@@ -7,7 +7,9 @@ keyboard: what you type appears on screen, and KIRO's `input()` reads
 it for real. M3 adds a shell: the kernel understands commands
 (`help`, `about`, `clear`, `exit`) instead of just echoing lines.
 M4 gives the kernel a real memory allocator: `free()` really frees,
-and the memory comes back.
+and the memory comes back. M5–M7 turn it into a bootloader: M5 reads
+GRUB's Multiboot info, M6 reads a real Linux kernel header, M7 boots
+that Linux kernel.
 
 ## Files
 
@@ -15,10 +17,11 @@ and the memory comes back.
 |---|---|
 | `kernel.kiro` | The kernel itself, written in KIRO. M3: a shell — `help`, `about`, `clear`, `exit`; unknown commands get an answer; an empty line just asks again. |
 | `boot.s` | ~40 lines of assembly: Multiboot header, stack setup, calls `main`. |
-| `linker.ld` | Puts the kernel at 1 MB, Multiboot header first. |
+| `linker.ld` | Puts the kernel at 2 MB (moved from 1 MB in M7 so Linux can take 0x100000), Multiboot header first. |
 | `grub.cfg` | GRUB menu: one entry, loads the kernel. |
-| `krt.c` / `krt.h` | The freestanding runtime (see below). M2: PS/2 keyboard driver + real `fgets()`. M4: first-fit free-list allocator — `free()` really frees, blocks split and coalesce; `krt_memtest()` proves it at boot; `krt_mem_free()` / `krt_mem_used()` / `krt_mem_dump()` report on the heap. M4b: `krt_peek` / `krt_poke` (one raw byte at an address). M5: `krt_multiboot_init` + `krt_modules_print` / `krt_memmap_print` (GRUB's Multiboot info). M6: `krt_bootinfo_print` (finds the bzImage module and hands it to `bootload.c`); `krt_put_hex32` / `krt_put_hex64` exported for it. |
-| `bootload.c` | The M6 bzImage header parser: reads the setup header from a module in memory, validates magic / HdrS / protocol / LOAD_HIGH / code32_start, detects XZ vs gzip from the payload magic bytes, and prints every field. Reports only — never jumps, never copies (that is M7). |
+| `krt.c` / `krt.h` | The freestanding runtime (see below). M2: PS/2 keyboard driver + real `fgets()`. M4: first-fit free-list allocator — `free()` really frees, blocks split and coalesce; `krt_memtest()` proves it at boot; `krt_mem_free()` / `krt_mem_used()` / `krt_mem_dump()` report on the heap. M4b: `krt_peek` / `krt_poke` (one raw byte at an address). M5: `krt_multiboot_init` + `krt_modules_print` / `krt_memmap_print` (GRUB's Multiboot info). M6: `krt_bootinfo_print` (finds the bzImage module and hands it to `bootload.c`); `krt_put_hex32` / `krt_put_hex64` exported for it. M7: `krt_bootlinux` (the `boot linux` hand-off), plus `krt_find_module` / `krt_get_mmap` / `krt_mem_upper_kb` helpers for it. |
+| `bootload.c` | The M6+M7 bzImage code: M6 parses the setup header from a module in memory, validates magic / HdrS / protocol / LOAD_HIGH / code32_start, detects XZ vs gzip from the payload magic bytes, and prints every field. M7 adds the hand-off: copy setup + kernel to their load addresses, build `boot_params` + e820 + command line, check the payload really is XZ and the decompressed range fits in RAM, then jump via `bootjump.s`. |
+| `bootjump.s` | M7: the last jump — loads the GDT (`__BOOT_CS` 0x10, `__BOOT_DS` 0x18), sets ESI to the boot_params, zeroes EBP/EDI/EBX, and far-jumps to Linux. Never returns. |
 | `stdio.h`, `stdlib.h`, `string.h`, `math.h` | Shim headers — ours, not the computer's. |
 | `build.sh` | Builds everything and boots it in QEMU. |
 | `test_m2.py` | The M2 keyboard proof (retired: M3 replaced the echo loop with the shell, so its checks no longer apply). |
@@ -29,8 +32,9 @@ and the memory comes back.
 | `test_m4b.py` | The M4b proof: interpreter + compiled + QEMU, restores the shell kernel, then runs the M3/M4 regression. |
 | `test_m5.py` | The M5 proof: host stubs + QEMU boot with the dummy module; types `modules` / `memmap` / `exit` and checks the serial log, then runs the M3/M4/M4b regression. |
 | `test_m6.py` | The M6 proof: host stub + QEMU boot with the dummy and bzImage modules; types `bootinfo` / `modules` / `exit` and checks every header field in the serial log, then runs the M3/M4/M4b/M5 regression. |
+| `test_m7.py` | The M7 proof: host stub + QEMU boot typing `boot linux` and checking the serial log for the hand-off lines and Linux's own `Linux version 7.3.7-mxnos-tiny` line, then the M3/M4/M4b/M5/M6 regression. |
 | `grub.cfg` | GRUB menu: loads the kernel, the 256-byte `dummy.bin` module (M5) and the `bzImage` module (M6) so `bootinfo` has a real header to parse. |
-| `linux-boot-design.md` | DESIGN ONLY: how a bootloader stage in KIRO could one day load a real Linux kernel (bzImage) and hand control to it. M6 now parses a real bzImage header — but nothing jumps to Linux yet (that is M7). |
+| `linux-boot-design.md` | The design for the Linux hand-off (§4.3 is the milestone order). M7 built it: the KIRO kernel now boots the tiny Linux kernel in QEMU. |
 | `mxnos.iso` | The bootable image (built, not source). |
 | `shot.png` | Screenshot of the boot from the latest `./build.sh` run. |
 | `serial.log` | The boot from the latest `./build.sh` run, from the serial port. |
@@ -322,7 +326,7 @@ and in the interpreter they use a 64 KB scratch RAM, so the same
 program runs safely everywhere. Verified: `m4b-test.kiro` runs in
 the interpreter, as a compiled host binary, and as a QEMU kernel
 — where it reads the kernel's own Multiboot magic bytes
-(`02 B0 AD 1B`) at `0x100000`. Proof: `./test_m4b.py` exit 0.
+(`02 B0 AD 1B`) at `0x200000`. Proof: `./test_m4b.py` exit 0.
 Full detail lives in Manjot's private build doc, not here.
 
 ## M5: Multiboot info — the kernel asks GRUB what the machine looks like (verified 2 Dec 2026)
@@ -351,21 +355,36 @@ payload compression from its magic bytes (XZ, at file offset
 jumps to Linux and nothing is copied (that is M7). Verified:
 `./test_m6.py` exit 0 — the QEMU serial log shows
 `bootinfo: OK - header valid` with `pref_address:
-0x0000000000372000` and `init_size: 776424 bytes`, plus the
-known open issue: `code32_start` is `0x100000`, where the
-MxnOS kernel is linked (the 1 MB collision, for M7). The
-bzImage itself is a local build artifact, never pushed to
-GitHub. Full detail lives in Manjot's private build doc, not
-here.
+0x0000000001000000` and `init_size: 3612672 bytes`. Correction
+found while building M7: M6 first read three fields at offsets
+8 bytes too far, and printed `pref_address 0x372000` /
+`init_size 776424` / `payload 0, 0` — those were wrong; the true
+values are the ones above, with `payload_offset 121` /
+`payload_length 761260`. The bzImage itself is a local build
+artifact, never pushed to GitHub. Full detail lives in Manjot's
+private build doc, not here.
+
+## M7: boot linux — MxnOS boots Linux (verified 2 Dec 2026)
+
+M7 is the actual hand-off: the shell gained `boot linux`, which
+copies the bzImage setup (16,384 bytes) to `0x90000` and the
+protected-mode kernel (778,752 bytes) to `0x100000`, builds the
+`boot_params` (command line `console=ttyS0` at `0x9E000`) and
+the e820 memory map from GRUB's Multiboot map, loads a GDT and
+jumps to Linux via the 32-bit boot protocol. The 1 MB collision
+was resolved by moving MxnOS itself to 2 MB (`linker.ld`): the
+Linux kernel is not relocatable, so Linux keeps `0x100000`.
+MxnOS does not decompress the XZ payload — the kernel's own
+stub does that after the jump, exactly as the boot protocol
+requires. Verified: `./test_m7.py` exit 0 — the QEMU serial
+log shows the hand-off lines and then Linux's own first line,
+`Linux version 7.3.7-mxnos-tiny`. With no initrd and no root
+filesystem the kernel then panics (`No working init found`) —
+expected, not a failure. Full detail lives in Manjot's
+private build doc, not here.
 
 ## What is NOT done yet
 
-- M7: the actual Linux hand-off — copy the setup + kernel to
-  their load addresses, build the boot parameters and memory
-  map, set up the GDT, and jump via the 32-bit boot protocol.
-  The tiny Linux kernel now exists in this workspace and GRUB
-  loads it as a module; M6 parses its header, but nothing
-  jumps to it yet. See `linux-boot-design.md`.
 - Filesystem, multitasking: still not started.
 
 ## Interview one-liner
@@ -384,6 +403,8 @@ self-test on every boot. M5 reads the Multiboot info GRUB hands
 over at boot, so the shell can list loaded modules and print the
 physical memory map. M6 reads the setup header of a real Linux
 kernel GRUB loaded as a module — magic, protocol, load address,
-compression — and reports it, without jumping anywhere yet.
-Next is M7: the actual hand-off, copying the kernel to its load
-address and jumping to it via the 32-bit boot protocol."
+compression — and reports it. M7 is the hand-off itself: the
+kernel copies the Linux setup and kernel to their load addresses,
+builds the boot parameters and memory map, and jumps to Linux
+via the 32-bit boot protocol — and Linux really boots: the serial
+log shows `Linux version 7.3.7-mxnos-tiny`."

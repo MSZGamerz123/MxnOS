@@ -12,6 +12,9 @@
  *      calls main() — which is the compiled KIRO program.
  *      (Before M5 this file threw EBX away, so the kernel never
  *      knew what memory the machine had or what GRUB had loaded.)
+ *      The kernel is linked at 2 MB (M7 moved it from 1 MB so a
+ *      Linux bzImage can load at 0x100000); the stack is a symbol,
+ *      so it moves with the kernel and nothing here changes.
  *
  * After main() returns, the CPU just halts forever.
  */
