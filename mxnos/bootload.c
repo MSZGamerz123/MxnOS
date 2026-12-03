@@ -61,6 +61,26 @@
  * 0x4079) — the first bytes there are the decompressor's entry
  * code, not the compressed stream.
  *
+ * M7b (initramfs, 2 Dec 2026): the hand-off now also carries
+ * an initramfs. GRUB loads it as a third Multiboot module
+ * ("initramfs", see grub.cfg); MxnOS copies it to a fixed
+ * address (INITRD_ADDR, 32 MB — clear of the decompressed
+ * kernel at 16 MB + init_size, clear of MxnOS at 2 MB, and
+ * inside the e820 available range, which is checked the same
+ * way as the kernel range) and tells Linux about it through
+ * boot_params: ramdisk_image (0x218) and ramdisk_size (0x21C),
+ * plus "init=/init" on the command line. The kernel relocates
+ * the initrd itself during early boot (relocate_initrd in
+ * arch/x86/kernel/setup.c), so MxnOS only has to put it
+ * somewhere in RAM and point at it — exactly like GRUB does.
+ * initrd_addr_max (0x22C) needs no setting: the bzImage
+ * header itself carries 0x7FFFFFFF there, and the header copy
+ * puts it in boot_params. The cpio is UNCOMPRESSED (the
+ * kernel has RD_GZIP, but uncompressed needs no decompressor
+ * at all). Without an initramfs module the boot still goes
+ * ahead and Linux panics exactly as in M7 — the warning is
+ * printed loudly instead of silently.
+ *
  * DECOMPRESSION (say this plainly): MxnOS does NOT decompress
  * the XZ payload. The protected-mode image copied to 0x100000
  * IS the kernel's own self-extracting stub (head_32.S +
@@ -92,6 +112,8 @@
 #define BZ_TYPE_OFF      0x210
 #define BZ_LOADFLAGS_OFF 0x211
 #define BZ_CODE32_OFF    0x214
+#define BZ_RAMDISK_IMG_OFF 0x218  /* ramdisk_image (u32) — M7b */
+#define BZ_RAMDISK_SZ_OFF  0x21C  /* ramdisk_size (u32) — M7b */
 #define BZ_HEAPEND_OFF   0x224
 #define BZ_CMDLINE_OFF   0x228
 #define BZ_RELOC_OFF     0x234
@@ -117,6 +139,13 @@
 #define BP_HDR_LEN       0x7B    /* setup header: 0x1F1..0x26C */
 #define BP_CMDLINE_ADDR  0x9E000 /* base + 0xE000, per the sample config */
 #define E820_MAX         128
+
+/* M7b: where MxnOS copies the initramfs before the jump.
+   32 MB — clear of the decompressed kernel (16 MB + init_size,
+   ~19.6 MB), clear of MxnOS itself (2 MB), and inside the
+   128 MB of RAM QEMU gives us. The e820 coverage is checked
+   before the copy, the same way as for the kernel range. */
+#define INITRD_ADDR      0x2000000
 
 /* The GDT for the jump (Linux 32-bit boot protocol): __BOOT_CS
    is selector 0x10 (entry 2) and __BOOT_DS is selector 0x18
@@ -394,8 +423,38 @@ void bootload_info_print(unsigned int addr, unsigned int size) {
 /* after the jump, Linux owns the machine. On any failed check it     */
 /* prints exactly what failed and returns to the shell instead — a    */
 /* bootloader must never jump to a kernel it has not verified.        */
+/*                                                                    */
+/* M7b adds the initramfs: rd_addr/rd_size are the GRUB module        */
+/* ("initramfs"); rd_size 0 means no module was loaded, and the      */
+/* boot goes ahead exactly as in M7 (Linux then panics with no       */
+/* init — the warning is printed, not hidden).                        */
 /* ------------------------------------------------------------------ */
-void bootload_boot(unsigned int addr, unsigned int size) {
+
+/* Does the Multiboot memory map cover [base, base+len) as
+   available RAM (type 1)? Used for the decompressed kernel
+   range (M7) and the initramfs range (M7b). */
+static int bl_range_covered(unsigned int mmap_addr, unsigned int mmap_len,
+                            unsigned long long base, unsigned long long len) {
+    unsigned int mmap_p = mmap_addr, mmap_end = mmap_addr + mmap_len, i = 0;
+    while (mmap_p < mmap_end && i < 64) {
+        volatile unsigned int *e = (volatile unsigned int *)mmap_p;
+        unsigned int esize = e[0];
+        unsigned long long ebase = (unsigned long long)e[1] |
+                                   ((unsigned long long)e[2] << 32);
+        unsigned long long elen = (unsigned long long)e[3] |
+                                  ((unsigned long long)e[4] << 32);
+        unsigned int type = e[5];
+        if (type == 1 && ebase <= base && ebase + elen >= base + len)
+            return 1;
+        if (esize < 20) break;
+        mmap_p += esize + 4;
+        i++;
+    }
+    return 0;
+}
+
+void bootload_boot(unsigned int addr, unsigned int size,
+                   unsigned int rd_addr, unsigned int rd_size) {
     const unsigned char *img = (const unsigned char *)addr;
     struct bz_info info;
     unsigned int img_size, i;
@@ -403,7 +462,6 @@ void bootload_boot(unsigned int addr, unsigned int size) {
     unsigned int ram_top;
     unsigned char *bp = (unsigned char *)BP_BASE;
     struct boot_gdtr gdtr;
-    int covered;
 
     vga_puts("boot: Linux hand-off - bzImage at ");
     krt_put_hex32(addr);
@@ -442,28 +500,29 @@ void bootload_boot(unsigned int addr, unsigned int size) {
         vga_puts("boot: FAIL - no memory map from Multiboot (cannot build e820)\n");
         return;
     }
-    covered = 0;
-    mmap_p = mmap_addr;
-    mmap_end = mmap_addr + mmap_len;
-    i = 0;
-    while (mmap_p < mmap_end && i < 64) {
-        volatile unsigned int *e = (volatile unsigned int *)mmap_p;
-        unsigned int esize = e[0];
-        unsigned long long base = (unsigned long long)e[1] |
-                                  ((unsigned long long)e[2] << 32);
-        unsigned long long len = (unsigned long long)e[3] |
-                                 ((unsigned long long)e[4] << 32);
-        unsigned int type = e[5];
-        if (type == 1 && base <= info.pref &&
-            base + len >= info.pref + info.init_size)
-            covered = 1;
-        if (esize < 20) break;
-        mmap_p += esize + 4;
-        i++;
-    }
-    if (!covered) {
+    if (!bl_range_covered(mmap_addr, mmap_len, info.pref, info.init_size)) {
         vga_puts("boot: FAIL - e820 map does not cover the decompressed kernel range as available RAM\n");
         return;
+    }
+
+    /* M7b: the initramfs. It must fit in RAM and the e820 map
+       must cover its destination as available RAM — the same
+       checks as the kernel range. The copy goes to a fixed
+       address (32 MB) instead of leaving the archive where
+       GRUB put it, so the boot log says exactly where Linux's
+       first program lives. */
+    if (rd_size > 0) {
+        if ((unsigned long long)INITRD_ADDR + rd_size > ram_top) {
+            vga_puts("boot: FAIL - initramfs does not fit in RAM\n");
+            return;
+        }
+        if (!bl_range_covered(mmap_addr, mmap_len, INITRD_ADDR, rd_size)) {
+            vga_puts("boot: FAIL - e820 map does not cover the initramfs range as available RAM\n");
+            return;
+        }
+        printf("boot: initramfs %d bytes -> 0x02000000\n", (int)rd_size);
+    } else {
+        vga_puts("boot: no initramfs module - Linux will panic with no init (M7 behaviour)\n");
     }
 
     img_size = size - info.setup_bytes;
@@ -480,6 +539,9 @@ void bootload_boot(unsigned int addr, unsigned int size) {
        after the jump — MxnOS moves the compressed bytes, exactly
        like GRUB does. */
     bl_memmove(0x100000, addr + info.setup_bytes, img_size);
+    /* 2b. M7b: the initramfs to its fixed address (32 MB). */
+    if (rd_size > 0)
+        bl_memmove(INITRD_ADDR, rd_addr, rd_size);
 
     /* 3. boot_params: the first 4 KB at 0x90000. Zero everything
        except the setup header (0x1F1..0x26C), which the setup
@@ -490,11 +552,23 @@ void bootload_boot(unsigned int addr, unsigned int size) {
     bp[BZ_LOADFLAGS_OFF] |= 0x80;        /* CAN_USE_HEAP */
     bl_put_u16(bp, BZ_HEAPEND_OFF, 0xDE00);   /* heap_end 0xE000 - 0x200 */
     bl_put_u32(bp, BZ_CMDLINE_OFF, BP_CMDLINE_ADDR);
+    /* M7b: the initramfs — ramdisk_image / ramdisk_size point
+       Linux at the archive MxnOS copied to 32 MB. The fields
+       are 0 (from the header copy) when there is no module,
+       which is exactly the M7 case. initrd_addr_max needs no
+       setting: the header itself carries 0x7FFFFFFF there. */
+    if (rd_size > 0) {
+        bl_put_u32(bp, BZ_RAMDISK_IMG_OFF, INITRD_ADDR);
+        bl_put_u32(bp, BZ_RAMDISK_SZ_OFF, rd_size);
+    }
     /* Command line: the kernel prints to serial. The file also has
        console=ttyS0 baked in, but a supplied command line is what
-       the kernel actually uses, so pass it explicitly. */
+       the kernel actually uses, so pass it explicitly. init=/init
+       (M7b) names the first program explicitly — the kernel
+       would default to /init anyway, but saying it is honest
+       about what the initramfs holds. */
     {
-        const char *cmd = "console=ttyS0";
+        const char *cmd = "console=ttyS0 init=/init";
         unsigned char *dst = (unsigned char *)BP_CMDLINE_ADDR;
         unsigned int ci = 0;
         while (cmd[ci] != 0) { dst[ci] = (unsigned char)cmd[ci]; ci++; }
@@ -506,6 +580,7 @@ void bootload_boot(unsigned int addr, unsigned int size) {
        3 = ACPI reclaimable, 4 = ACPI NVS, 5 = bad RAM). */
     e820_n = 0;
     mmap_p = mmap_addr;
+    mmap_end = mmap_addr + mmap_len;
     i = 0;
     while (mmap_p < mmap_end && i < 64 && e820_n < E820_MAX) {
         volatile unsigned int *e = (volatile unsigned int *)mmap_p;
